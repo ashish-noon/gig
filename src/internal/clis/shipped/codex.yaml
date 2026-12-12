@@ -5,9 +5,9 @@ start: [codex, --dangerously-bypass-approvals-and-sandbox, -m, "{model}", -c, "m
 run: [codex, exec, --dangerously-bypass-approvals-and-sandbox, -m, "{model}", -c, "model_reasoning_effort={effort}"]
 prompt: stdin
 roles:
-  session: { model: gpt-6-astra, effort: high }
-  orchestrator: { model: gpt-6-astra, effort: medium }
-  worker: { model: gpt-6-astra, effort: high }
+  session: { model: gpt-6.3-astra, effort: high }
+  orchestrator: { model: gpt-6.3-astra, effort: medium }
+  worker: { model: gpt-6.3-astra, effort: high }
   review: { model: gpt-5.6-sol, effort: xhigh }
   fast: { model: gpt-5.6-luna, effort: low }
 can: { run: true, effort: [low, medium, high, xhigh], native: false }

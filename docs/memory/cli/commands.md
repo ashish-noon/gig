@@ -137,7 +137,7 @@ With `--json` before `--`, a gig failure before the agent starts (usage error, u
 #### Scenario: Extra arguments reach the agent
 - **GIVEN** a `codex` on `PATH`
 - **WHEN** `gig start worker --preset claude-codex-kimi -- --foo` runs
-- **THEN** codex is started as `codex --dangerously-bypass-approvals-and-sandbox -m gpt-6-astra -c model_reasoning_effort=high --foo` with gig's PID and working directory
+- **THEN** codex is started as `codex --dangerously-bypass-approvals-and-sandbox -m gpt-6.3-astra -c model_reasoning_effort=high --foo` with gig's PID and working directory
 
 #### Scenario: Prompt in flag mode
 - **GIVEN** a user definition whose `prompt` is `flag:-p`, whose agent prints `out` and exits 7

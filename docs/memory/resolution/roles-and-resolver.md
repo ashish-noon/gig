@@ -84,7 +84,7 @@ The definition supplies both defaults from `roles.R` when that entry exists. Whe
 #### Scenario: `--cli` repeats the implicit CLI
 - **GIVEN** a preset `implicit-claude` with `roles.orchestrator: { model: haiku, effort: low }` and no session or orchestrator CLI assignment
 - **WHEN** `gig who orchestrator --preset implicit-claude --cli claude` runs
-- **THEN** it uses `haiku` and `low` from the preset. Using `--cli codex` selects `gpt-6-astra` and `medium` from the Codex definition.
+- **THEN** it uses `haiku` and `low` from the preset. Using `--cli codex` selects `gpt-6.3-astra` and `medium` from the Codex definition.
 
 On the default preset (`claude`):
 
@@ -95,9 +95,9 @@ On the default preset (`claude`):
 | `gig who worker` | claude | sonnet | high |
 | `gig who review` | claude | opus | high |
 | `gig who fast` | claude | sonnet | medium |
-| `gig who session --cli codex` | codex | gpt-6-astra | high |
-| `gig who orchestrator --cli codex` | codex | gpt-6-astra | medium |
-| `gig who worker --cli codex` | codex | gpt-6-astra | high |
+| `gig who session --cli codex` | codex | gpt-6.3-astra | high |
+| `gig who orchestrator --cli codex` | codex | gpt-6.3-astra | medium |
+| `gig who worker --cli codex` | codex | gpt-6.3-astra | high |
 | `gig who review --cli codex` | codex | gpt-5.6-sol | xhigh |
 | `gig who fast --cli codex` | codex | gpt-5.6-luna | low |
 

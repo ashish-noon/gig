@@ -47,8 +47,8 @@ These are the five shipped roles' values with no flags.
 |---|---|---|---|---|---|
 | `antigravity` | agy gemini-4-neon/high | agy gemini-4-hydrogen/medium | agy gemini-4-hydrogen/high | agy gemini-4-neon/high | agy gemini-3.8-flash/low |
 | `claude` | claude opus/high | claude sonnet/medium | claude sonnet/high | claude opus/high | claude sonnet/medium |
-| `codex` | codex gpt-6-astra/high | codex gpt-6-astra/medium | codex gpt-6-astra/high | codex gpt-5.6-sol/xhigh | codex gpt-5.6-luna/low |
-| `claude-codex-kimi` | claude opus/high | claude sonnet/medium | codex gpt-6-astra/high | codex gpt-5.6-sol/xhigh | kimi, no model or effort |
+| `codex` | codex gpt-6.3-astra/high | codex gpt-6.3-astra/medium | codex gpt-6.3-astra/high | codex gpt-5.6-sol/xhigh | codex gpt-5.6-luna/low |
+| `claude-codex-kimi` | claude opus/high | claude sonnet/medium | codex gpt-6.3-astra/high | codex gpt-5.6-sol/xhigh | kimi, no model or effort |
 | `pi-gemini` | pi google-vertex/gemini-4-neon/high | pi google-vertex/gemini-4-hydrogen/medium | pi google-vertex/gemini-4-hydrogen/high | pi google-vertex/gemini-4-neon/high | pi google-vertex/gemini-3.8-flash/low |
 | `opencode-muse` | opencode openrouter/meta/muse-spark-1.3, no effort | opencode openrouter/meta/muse-spark-1.3, no effort | opencode openrouter/meta/muse-spark-1.3, no effort | opencode openrouter/meta/muse-spark-1.3, no effort | opencode openrouter/meta/muse-glimmer-30b, no effort |
 

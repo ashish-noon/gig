@@ -58,7 +58,7 @@ Every process discovery (the `agy`, `codex` and `pi` readers and `argv`) SHALL b
 Per CLI, after discovery or a cache read, the shown models are the discovered rows plus one row per distinct non-empty `model` in the definition's `roles` (sorted, source `definition`), merged by id with source rank `tool > alias > definition`. The higher-ranked row wins and an empty label, efforts or context window is filled from the other. A reader default id not among the rows is added as a `tool` row; `default` is true only on that id. Then each row is normalized: `label` defaults to the id; `efforts` is the row's own set when non-empty, else the definition's `can.effort`, else `[]`. Order is discovered rows in reader order, then definition-only rows sorted. There is no reserved `tool-default` row: an empty model already means the CLI's own default and a UI offers that itself.
 
 #### Scenario: Codex with a definition-only model
-- **GIVEN** codex discovery returning `gpt-6.2-sol` as its default and the shipped codex definition naming `gpt-6-astra`, `gpt-5.6-sol` and `gpt-5.6-luna`
+- **GIVEN** codex discovery returning `gpt-6.2-sol` as its default and the shipped codex definition naming `gpt-6.3-astra`, `gpt-5.6-sol` and `gpt-5.6-luna`
 - **WHEN** the models are merged
 - **THEN** `gpt-6.2-sol` (source `tool`, default) comes first, followed by the three definition models sorted (source `definition`, efforts from codex's `can.effort`)
 

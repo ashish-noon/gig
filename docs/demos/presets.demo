@@ -1,6 +1,7 @@
-# Shipped presets: antigravity, claude-codex-kimi, pi-gemini and opencode-muse, and opencode start -m.
+# Shipped presets: antigravity, codex, claude-codex-kimi, pi-gemini and opencode-muse, and opencode start -m.
 gig preset ls
 gig who --all --preset antigravity
+gig who --all --preset codex
 gig who --all --preset claude-codex-kimi
 gig who --all --preset pi-gemini
 gig who --all --preset opencode-muse
