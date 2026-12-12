@@ -178,7 +178,7 @@ func TestMergeCodexKeepsDiscoveredFirstThenTheShippedModelsSorted(t *testing.T) 
 		{ID: "gpt-6.2-sol", Label: "GPT-6.2-Sol", Efforts: []string{"low", "medium", "high", "xhigh"}, Source: SourceTool},
 	}}
 	rows := Merge(found, def)
-	if want := []string{"gpt-6.2-sol", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-6-astra"}; !reflect.DeepEqual(ids(rows), want) {
+	if want := []string{"gpt-6.2-sol", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-6.3-astra"}; !reflect.DeepEqual(ids(rows), want) {
 		t.Fatalf("rows = %v, want %v", ids(rows), want)
 	}
 	if !rows[0].Default || rows[0].Source != SourceTool {

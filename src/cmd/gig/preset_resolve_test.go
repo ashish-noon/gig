@@ -44,13 +44,13 @@ func TestPresets_ShippedTable(t *testing.T) {
 			"review": {"claude", "opus", "high"}, "fast": {"claude", "sonnet", "medium"},
 		},
 		"codex": {
-			"orchestrator": {"codex", "gpt-6-astra", "medium"},
-			"session":      {"codex", "gpt-6-astra", "high"}, "worker": {"codex", "gpt-6-astra", "high"},
+			"orchestrator": {"codex", "gpt-6.3-astra", "medium"},
+			"session":      {"codex", "gpt-6.3-astra", "high"}, "worker": {"codex", "gpt-6.3-astra", "high"},
 			"review": {"codex", "gpt-5.6-sol", "xhigh"}, "fast": {"codex", "gpt-5.6-luna", "low"},
 		},
 		"claude-codex-kimi": {
 			"orchestrator": {"claude", "sonnet", "medium"},
-			"session":      {"claude", "opus", "high"}, "worker": {"codex", "gpt-6-astra", "high"},
+			"session":      {"claude", "opus", "high"}, "worker": {"codex", "gpt-6.3-astra", "high"},
 			"review": {"codex", "gpt-5.6-sol", "xhigh"}, "fast": {"kimi", "", ""},
 		},
 		"pi-gemini": {
@@ -95,14 +95,14 @@ func TestPresets_OrchestratorFollowsSessionCLI(t *testing.T) {
 	}{
 		{"session pin", []string{"session", "--preset", "pin"}, pick{"claude", "haiku", "low"}},
 		{"pins stay local", []string{"orchestrator", "--preset", "pin"}, pick{"claude", "sonnet", "medium"}},
-		{"session CLI", []string{"orchestrator", "--preset", "split"}, pick{"codex", "gpt-6-astra", "medium"}},
+		{"session CLI", []string{"orchestrator", "--preset", "split"}, pick{"codex", "gpt-6.3-astra", "medium"}},
 		{"no session CLI", []string{"orchestrator", "--preset", "worker-only"}, pick{"claude", "sonnet", "medium"}},
 		{"own CLI and model", []string{"orchestrator", "--preset", "own"}, pick{"kimi", "m", ""}},
 		{"same CLI flag", []string{"orchestrator", "--preset", "tuned", "--cli", "codex"}, pick{"codex", "m", "low"}},
 		{"different inherited CLI flag", []string{"orchestrator", "--preset", "tuned", "--cli", "claude"}, pick{"claude", "sonnet", "medium"}},
 		{"implicit default CLI", []string{"orchestrator", "--preset", "implicit-claude"}, pick{"claude", "haiku", "low"}},
 		{"flag names implicit default CLI", []string{"orchestrator", "--preset", "implicit-claude", "--cli", "claude"}, pick{"claude", "haiku", "low"}},
-		{"flag changes implicit default CLI", []string{"orchestrator", "--preset", "implicit-claude", "--cli", "codex"}, pick{"codex", "gpt-6-astra", "medium"}},
+		{"flag changes implicit default CLI", []string{"orchestrator", "--preset", "implicit-claude", "--cli", "codex"}, pick{"codex", "gpt-6.3-astra", "medium"}},
 		{"model flag", []string{"orchestrator", "--preset", "tuned", "--model", "override"}, pick{"codex", "override", "low"}},
 		{"effort flag", []string{"orchestrator", "--preset", "tuned", "--effort", "high"}, pick{"codex", "m", "high"}},
 	}
@@ -144,7 +144,7 @@ func TestPresets_LookupOrderAndSources(t *testing.T) {
 		{Layer: "config", Set: map[string]string{"preset": "claude-codex-kimi"}},
 		{Layer: "repo", Path: gigYAML, Set: map[string]string{"preset": "pi-gemini"}},
 		{Layer: "preset", Name: "codex", Set: map[string]string{"cli": "codex"}},
-		{Layer: "cli", Name: "codex", Set: map[string]string{"model": "gpt-6-astra", "effort": "high"}},
+		{Layer: "cli", Name: "codex", Set: map[string]string{"model": "gpt-6.3-astra", "effort": "high"}},
 	}
 	if !reflect.DeepEqual(env.Sources, want) {
 		t.Errorf("sources = %+v\nwant     %+v", env.Sources, want)
@@ -324,7 +324,7 @@ func TestPresets_HumanPresetLabels(t *testing.T) {
 	r = runEnv(t, opts{home: home}, "who")
 	check("config", r.stdout, "preset", "codex", "config")
 	check("config", r.stdout, "cli", "codex", "preset codex")
-	check("config", r.stdout, "model", "gpt-6-astra", "cli codex")
+	check("config", r.stdout, "model", "gpt-6.3-astra", "cli codex")
 
 	r = runEnv(t, opts{home: home}, "who", "--preset", "claude-codex-kimi", "fast")
 	check("flag", r.stdout, "preset", "claude-codex-kimi", "--preset")

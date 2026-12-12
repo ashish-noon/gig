@@ -130,7 +130,7 @@ func TestComplete_Positions(t *testing.T) {
 		want []string
 	}{
 		{[]string{"who", "--all", ""}, nil},
-		{[]string{"who", "--cli", "codex", "--model", ""}, []string{"fake-codex", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-6-astra"}},
+		{[]string{"who", "--cli", "codex", "--model", ""}, []string{"fake-codex", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-6.3-astra"}},
 		{[]string{"who", "--cli", "codex", "--effort", ""}, []string{"low", "medium", "high", "xhigh"}},
 		{[]string{"start", "-c=codex", "fast", "-e", ""}, []string{"low", "medium", "high", "xhigh"}},
 		{[]string{"run", "-e", ""}, []string{"low", "medium", "high", "xhigh", "max", "none", "minimal", "tiny", "off"}},
@@ -174,7 +174,7 @@ const oldCodexCache = `{"schema":1,"cli":"codex","fetched_at":"2020-01-01T00:00:
 func TestComplete_Models(t *testing.T) {
 	m := newModelsEnv(t)
 	o := m.opts("PATH=" + m.tools)
-	definition := []string{"gpt-5.6-luna", "gpt-5.6-sol", "gpt-6-astra"}
+	definition := []string{"gpt-5.6-luna", "gpt-5.6-sol", "gpt-6.3-astra"}
 	cached := append([]string{"fake-codex"}, definition...)
 	checkCompletion(t, o, definition, ":4", "who", "--cli", "codex", "--model", "")
 	if exists(m.cacheFile("codex")) {
@@ -265,7 +265,7 @@ func TestComplete_RoleShorthand(t *testing.T) {
 	checkCompletion(t, o, []string{"review"}, ":4", "rev")
 	checkCompletion(t, o, []string{"review"}, ":4", "review")
 	checkCompletion(t, o, nil, ":4", "sesion", "-c", "")
-	checkCompletion(t, o, []string{"gpt-5.6-luna", "gpt-5.6-sol", "gpt-6-astra"}, ":4", "--cli=codex", "review", "--model", "")
+	checkCompletion(t, o, []string{"gpt-5.6-luna", "gpt-5.6-sol", "gpt-6.3-astra"}, ":4", "--cli=codex", "review", "--model", "")
 	checkCompletionRequest(t, o, "__completeNoDesc", clis, ":4", "review", "-c", "")
 	checkCompletionRequest(t, o, "__completeNoDesc", []string{"--cli", "--effort", "--fork", "--help", "--json", "--model", "--preset", "--resume"}, ":4", "review", "--")
 	writeRoles(t, m.home, "test", "roles: {models: {}, triage: {}}\n")
@@ -309,7 +309,7 @@ func TestComplete_EmptyShortCLI(t *testing.T) {
 		flag string
 		want []string
 	}{
-		{"-m", []string{"gemini-3.8-flash", "gemini-4-carbon", "opus", "sonnet", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-6-astra"}},
+		{"-m", []string{"gemini-3.8-flash", "gemini-4-carbon", "opus", "sonnet", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-6.3-astra"}},
 		{"-e", []string{"low", "medium", "high", "xhigh", "max", "none", "minimal", "off"}},
 	} {
 		checkCompletion(t, o, tc.want, ":4", "who", "--cli=", tc.flag, "")

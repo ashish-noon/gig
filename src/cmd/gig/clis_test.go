@@ -589,8 +589,8 @@ func TestClis_InvalidUserFileFailsOpen(t *testing.T) {
 	}
 	// who still resolves with the shipped definition.
 	who, _ := whoJSON(t, opts{home: home}, "worker", "--cli", "codex")
-	if who.Result.Model != "gpt-6-astra" {
-		t.Errorf("model = %q, want the shipped codex's gpt-6-astra", who.Result.Model)
+	if who.Result.Model != "gpt-6.3-astra" {
+		t.Errorf("model = %q, want the shipped codex's gpt-6.3-astra", who.Result.Model)
 	}
 }
 

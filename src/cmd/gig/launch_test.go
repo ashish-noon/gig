@@ -149,7 +149,7 @@ func openPipe(t *testing.T) *os.File {
 
 // codexWorkerArgs is what `gig who worker --preset claude-codex-kimi` starts with.
 var codexWorkerArgs = []string{
-	"--dangerously-bypass-approvals-and-sandbox", "-m", "gpt-6-astra", "-c", "model_reasoning_effort=high",
+	"--dangerously-bypass-approvals-and-sandbox", "-m", "gpt-6.3-astra", "-c", "model_reasoning_effort=high",
 }
 
 // R2, R5: arguments after -- are appended verbatim, after the resolved argv;
