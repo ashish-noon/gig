@@ -35,8 +35,8 @@ func TestPresets_ShippedTable(t *testing.T) {
 	table := map[string]map[string]pick{
 		"antigravity": {
 			"orchestrator": {"agy", "gemini-4-hydrogen", "medium"},
-			"session":      {"agy", "gemini-4-argon", "high"}, "worker": {"agy", "gemini-4-hydrogen", "high"},
-			"review": {"agy", "gemini-4-argon", "high"}, "fast": {"agy", "gemini-3.8-flash", "low"},
+			"session":      {"agy", "gemini-4-neon", "high"}, "worker": {"agy", "gemini-4-hydrogen", "high"},
+			"review": {"agy", "gemini-4-neon", "high"}, "fast": {"agy", "gemini-3.8-flash", "low"},
 		},
 		"claude": {
 			"orchestrator": {"claude", "sonnet", "medium"},
@@ -55,8 +55,8 @@ func TestPresets_ShippedTable(t *testing.T) {
 		},
 		"pi-gemini": {
 			"orchestrator": {"pi", "google-vertex/gemini-4-hydrogen", "medium"},
-			"session":      {"pi", "google-vertex/gemini-4-argon", "high"}, "worker": {"pi", "google-vertex/gemini-4-hydrogen", "high"},
-			"review": {"pi", "google-vertex/gemini-4-argon", "high"}, "fast": {"pi", "google-vertex/gemini-3.8-flash", "low"},
+			"session":      {"pi", "google-vertex/gemini-4-neon", "high"}, "worker": {"pi", "google-vertex/gemini-4-hydrogen", "high"},
+			"review": {"pi", "google-vertex/gemini-4-neon", "high"}, "fast": {"pi", "google-vertex/gemini-3.8-flash", "low"},
 		},
 		"opencode-muse": {
 			"orchestrator": {"opencode", "openrouter/meta/muse-spark-1.3", ""},
