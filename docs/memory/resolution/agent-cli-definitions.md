@@ -237,7 +237,7 @@ gig SHALL ship `agy`, `claude`, `codex`, `copilot`, `gemini`, `kimi`, `opencode`
 | CLI | session | orchestrator | worker | review | fast | prompt | `can.effort` | `skill_prefix` |
 |-----|---------|--------------|--------|--------|-------|--------|--------------|----------------|
 | claude | opus / high | sonnet / medium | sonnet / high | opus / high | sonnet / medium | stdin | low…max | `/` |
-| codex | gpt-6-astra / high | gpt-6-astra / medium | gpt-6-astra / high | gpt-5.6-sol / xhigh | gpt-5.6-luna / low | stdin | low…xhigh | `$` |
+| codex | gpt-6.3-astra / high | gpt-6.3-astra / medium | gpt-6.3-astra / high | gpt-5.6-sol / xhigh | gpt-5.6-luna / low | stdin | low…xhigh | `$` |
 | agy | gemini-4-carbon / high | gemini-4-carbon / medium | gemini-4-carbon / high | gemini-4-carbon / high | gemini-3.8-flash / low | `flag:-p` | low…xhigh | `/` |
 | kimi | none | no entry | none | none | none | `flag:-p` | none | `/` |
 | gemini | none | no entry | none | none | none | `flag:-p` | none | `/` |

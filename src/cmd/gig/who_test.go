@@ -177,7 +177,7 @@ func TestWho_OrchestratorDefaults(t *testing.T) {
 	}{
 		{"", pick{"claude", "sonnet", "medium"}},
 		{"claude", pick{"claude", "sonnet", "medium"}},
-		{"codex", pick{"codex", "gpt-6-astra", "medium"}},
+		{"codex", pick{"codex", "gpt-6.3-astra", "medium"}},
 		{"agy", pick{"agy", "gemini-4-carbon", "medium"}},
 		{"kimi", pick{"kimi", "", ""}},
 	} {
@@ -209,8 +209,8 @@ func TestWho_RoleTable(t *testing.T) {
 		{[]string{"worker"}, "claude", "sonnet", "high"},
 		{[]string{"review"}, "claude", "opus", "high"},
 		{[]string{"fast"}, "claude", "sonnet", "medium"},
-		{[]string{"session", "--cli", "codex"}, "codex", "gpt-6-astra", "high"},
-		{[]string{"worker", "--cli", "codex"}, "codex", "gpt-6-astra", "high"},
+		{[]string{"session", "--cli", "codex"}, "codex", "gpt-6.3-astra", "high"},
+		{[]string{"worker", "--cli", "codex"}, "codex", "gpt-6.3-astra", "high"},
 		{[]string{"review", "--cli", "codex"}, "codex", "gpt-5.6-sol", "xhigh"},
 		{[]string{"fast", "--cli", "codex"}, "codex", "gpt-5.6-luna", "low"},
 		{[]string{"session", "--cli", "agy"}, "agy", "gemini-4-carbon", "high"},

@@ -707,8 +707,8 @@ func TestModels_TheShippedReadersRunThroughTheBinary(t *testing.T) {
 	if codex.Discovery != "codex" || fake == nil || fake.Label != "Fake Codex" || !reflect.DeepEqual(fake.Efforts, []string{"low", "high"}) {
 		t.Errorf("codex = %+v", codex)
 	}
-	if rowOf(codex.Models, "gpt-6-astra") == nil {
-		t.Errorf("codex models %v lack the definition's gpt-6-astra", modelIDs(codex.Models))
+	if rowOf(codex.Models, "gpt-6.3-astra") == nil {
+		t.Errorf("codex models %v lack the definition's gpt-6.3-astra", modelIDs(codex.Models))
 	}
 	kimi := findAnswer(t, env, "kimi")
 	if kimi.Discovery != "kimi" || kimi.From != "discovered" {
@@ -1032,11 +1032,11 @@ func TestModels_BareFormWithNoCLIAnsweringExitsOneWithoutAHint(t *testing.T) {
 func TestModels_NamedFormStillPrintsThePerModelTable(t *testing.T) {
 	m := newModelsEnv(t)
 	r := runEnv(t, m.opts(), "models", "codex")
-	const want = "CLI     MODEL          LABEL          EFFORTS                 SOURCE       DEFAULT\n" +
-		"codex   fake-codex     Fake Codex     low,high                tool\n" +
-		"codex   gpt-5.6-luna   gpt-5.6-luna   low,medium,high,xhigh   definition\n" +
-		"codex   gpt-5.6-sol    gpt-5.6-sol    low,medium,high,xhigh   definition\n" +
-		"codex   gpt-6-astra    gpt-6-astra    low,medium,high,xhigh   definition\n"
+	const want = "CLI     MODEL           LABEL           EFFORTS                 SOURCE       DEFAULT\n" +
+		"codex   fake-codex      Fake Codex      low,high                tool\n" +
+		"codex   gpt-5.6-luna    gpt-5.6-luna    low,medium,high,xhigh   definition\n" +
+		"codex   gpt-5.6-sol     gpt-5.6-sol     low,medium,high,xhigh   definition\n" +
+		"codex   gpt-6.3-astra   gpt-6.3-astra   low,medium,high,xhigh   definition\n"
 	if r.exit != 0 || r.stdout != want || r.stderr != "" {
 		t.Errorf("exit %d, stderr %q (want none: the hint is the summary's), stdout:\n%s\nwant:\n%s", r.exit, r.stderr, r.stdout, want)
 	}

@@ -148,7 +148,7 @@ If any check has `status: "fail"`, doctor prints the complete success envelope a
     { "cli": "codex", "discovery": "codex", "from": "cache", "fetched_at": "2026-12-02T09:14:03Z",
       "models": [
         { "id": "gpt-6.2-sol", "label": "GPT-6.2-Sol", "efforts": ["low","medium","high","xhigh"], "default": true, "source": "tool" },
-        { "id": "gpt-6-astra", "label": "gpt-6-astra", "efforts": ["low","medium","high","xhigh"], "default": false, "source": "definition" } ] } ],
+        { "id": "gpt-6.3-astra", "label": "gpt-6.3-astra", "efforts": ["low","medium","high","xhigh"], "default": false, "source": "definition" } ] } ],
   "warnings": [] }
 ```
 

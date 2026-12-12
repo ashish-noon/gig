@@ -41,8 +41,8 @@
           "source": "definition"
         },
         {
-          "id": "gpt-6-astra",
-          "label": "gpt-6-astra",
+          "id": "gpt-6.3-astra",
+          "label": "gpt-6.3-astra",
           "efforts": [
             "low",
             "medium",

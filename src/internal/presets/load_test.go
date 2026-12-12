@@ -53,10 +53,10 @@ func TestLoad_ShippedPresets(t *testing.T) {
 		"antigravity": {
 			"",
 			map[string]RolePick{
-				"session":      {CLI: "agy", Model: "gemini-4-argon", Effort: "high"},
+				"session":      {CLI: "agy", Model: "gemini-4-neon", Effort: "high"},
 				"orchestrator": {CLI: "agy", Model: "gemini-4-hydrogen", Effort: "medium"},
 				"worker":       {CLI: "agy", Model: "gemini-4-hydrogen", Effort: "high"},
-				"review":       {CLI: "agy", Model: "gemini-4-argon", Effort: "high"},
+				"review":       {CLI: "agy", Model: "gemini-4-neon", Effort: "high"},
 				"fast":         {CLI: "agy", Model: "gemini-3.8-flash", Effort: "low"},
 			},
 		},
@@ -66,10 +66,10 @@ func TestLoad_ShippedPresets(t *testing.T) {
 		"pi-gemini": {
 			"",
 			map[string]RolePick{
-				"session":      {CLI: "pi", Model: "google-vertex/gemini-4-argon", Effort: "high"},
+				"session":      {CLI: "pi", Model: "google-vertex/gemini-4-neon", Effort: "high"},
 				"orchestrator": {CLI: "pi", Model: "google-vertex/gemini-4-hydrogen", Effort: "medium"},
 				"worker":       {CLI: "pi", Model: "google-vertex/gemini-4-hydrogen", Effort: "high"},
-				"review":       {CLI: "pi", Model: "google-vertex/gemini-4-argon", Effort: "high"},
+				"review":       {CLI: "pi", Model: "google-vertex/gemini-4-neon", Effort: "high"},
 				"fast":         {CLI: "pi", Model: "google-vertex/gemini-3.8-flash", Effort: "low"},
 			},
 		},

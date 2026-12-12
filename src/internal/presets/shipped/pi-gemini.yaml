@@ -1,7 +1,7 @@
 description: pi coding agent with Gemini models
 roles:
-  session: { cli: pi, model: google-vertex/gemini-4-argon, effort: high }
+  session: { cli: pi, model: google-vertex/gemini-4-neon, effort: high }
   orchestrator: { cli: pi, model: google-vertex/gemini-4-hydrogen, effort: medium }
   worker: { cli: pi, model: google-vertex/gemini-4-hydrogen, effort: high }
-  review: { cli: pi, model: google-vertex/gemini-4-argon, effort: high }
+  review: { cli: pi, model: google-vertex/gemini-4-neon, effort: high }
   fast: { cli: pi, model: google-vertex/gemini-3.8-flash, effort: low }
