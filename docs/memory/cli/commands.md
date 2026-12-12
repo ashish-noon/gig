@@ -191,17 +191,17 @@ To determine `INSTALLED`, gig applies the launch's placeholder substitution and 
 
 Dedupe by chat reference and the per-CLI readers are in [chats](/resolution/chats.md).
 
-**`gig chat stats <cli>:<id> [--json]`** reports the context window the chat's latest turn occupied. It shares `chat path`'s reference checks and order (one function, `resolveChatReference`), then locates the chat and reads only token, model and timing fields from a bounded tail.
+**`gig chat stats <cli>:<id> [--json]`** reports the context window the chat's latest turn occupied. It shares `chat path`'s reference checks and order (one function, `resolveChatReference`), then locates the chat and reads only token, model, effort and timing fields from a bounded tail.
 
 - Exit 0 when a valid current-window measurement was found; exit 1 when the chat is not found, the CLI has no chat locator, or the chat has no current measurement (no assistant turn yet, or a compaction, rollback or model change after the last one), with a stderr message and nothing on stdout; exit 2 for a malformed reference, unknown CLI or an id failing the floor or the CLI's grammar.
-- Without `--json` it prints one line: `<chat>  <used>[/<capacity> (<pct>%)]  [out=<n>]  [model=<m>]  [tps=<tps>]  <observed_at>`. The `/capacity (%)` part, `out=`, `model=` and `tps=` appear only when known; the percentage is one decimal; `tps` prints without trailing zeros. Cells from a transcript are escaped like other table cells.
+- Without `--json` it prints one line: `<chat>  <used>[/<capacity> (<pct>%)]  [out=<n>]  [model=<m>]  [effort=<e>]  [tps=<tps>]  <observed_at>`. The `/capacity (%)` part, `out=`, `model=`, `effort=` and `tps=` appear only when known; the percentage is one decimal; `tps` prints without trailing zeros. Cells from a transcript are escaped like other table cells.
 - The command passes the models package's `ContextWindowFor` to `chats.ReadStats` as the capacity resolver. The argument completes `<cli>:` prefixes like `chat path`.
 - Extraction rules per CLI are in [chats](/resolution/chats.md#requirement-chat-statistics).
 
-#### Scenario: A pi chat with a cached capacity
-- **GIVEN** a pi chat whose latest turn used 87379 tokens and 758 output tokens in `google-vertex/gemini-4-argon`, and a cached model row with `context_window` 1000000
+#### Scenario: A pi chat with effort and family capacity
+- **GIVEN** a pi chat whose latest turn used 87379 tokens and 758 output tokens in `google-vertex/gemini-4-argon` at `thinkingLevel` `high`
 - **WHEN** `gig chat stats pi:<id>` runs
-- **THEN** it prints `pi:<id>  87379/1000000 (8.7%)  out=758  model=google-vertex/gemini-4-argon  <timestamp>` and exits 0
+- **THEN** it prints `pi:<id>  87379/1000000 (8.7%)  out=758  model=google-vertex/gemini-4-argon  effort=high  <timestamp>` and exits 0
 
 #### Scenario: Listing one directory
 - **GIVEN** synthetic Claude chats started in two directories

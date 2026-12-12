@@ -81,7 +81,7 @@ For `gig models`, an entry is **fresh** when it matches the definition's current
 - **THEN** discovery runs again; an entry 23 h old with the same spec is served
 
 ### Requirement: Context window
-`models.Row` SHALL carry `context_window` (a pointer, omitted from JSON when nil) holding the capacity in tokens a discovery source reported. The merge keeps a source's value and never invents one, so `gig models --json` shows only what a source reported. `models.DefaultContextWindow(cli, modelID)` is the built-in family table used only as a fallback: `claude` with `opus`, `sonnet`, `haiku` or `claude-*` is 200000; `gemini` and `agy` with `gemini-*` is 1000000; `codex` and `copilot` with `gpt-*` is 258400; `kimi` with `kimi-*` is 262144. The match is on the id after any `provider/` prefix, case-insensitively; anything else is nil. `models.ContextWindowFor(def, model)` resolves one model without discovery: the cached row for that exact id (an entry of any age, read as `Known` reads it) when it has a window, then the family table, else nil. `gig chat stats` uses it for a model whose transcript names no capacity ([chats](/resolution/chats.md)).
+`models.Row` SHALL carry `context_window` (a pointer, omitted from JSON when nil) holding the capacity in tokens a discovery source reported. The merge keeps a source's value and never invents one, so `gig models --json` shows only what a source reported. `models.DefaultContextWindow(cli, modelID)` is the built-in family table used only as a fallback across all CLIs: `opus`, `sonnet`, `haiku` or `claude-*` is 200000; `gemini-*` is 1000000; `gpt-*` is 258400; `kimi-*` is 262144. The match is on the id after any `provider/` prefix, case-insensitively, regardless of `cli`; anything else is nil. `models.ContextWindowFor(def, model)` resolves one model without discovery: the cached row for that exact id (an entry of any age, read as `Known` reads it) when it has a window, then the family table, else nil. `gig chat stats` uses it for a model whose transcript names no capacity ([chats](/resolution/chats.md)).
 
 #### Scenario: Cache beats the family table
 - **GIVEN** a cached kimi row `kimi-for-coding` with `context_window` 300000
@@ -193,3 +193,9 @@ The lookup runs outside the menu event loop. Esc leaves the loading view and mak
 **Why**: Narrowing per model needs a per-role or per-model effort list in the definition schema and different merge and cache semantics for every CLI; the known limit is cheaper than that and the launch failure names the available levels.
 **Rejected**: Narrowing `can.effort` to the intersection (it would refuse levels the neon and hydrogen families accept); listing agy's full validator vocabulary (`none`, `max` are accepted by no listed model).
 *Introduced by*: 261211-onot-reverify-agy-definition
+
+### Family context windows match on bare model ID across all CLIs
+**Decision**: `models.DefaultContextWindow(cli, modelID)` matches `claude-*`/`opus`/`sonnet`/`haiku`, `gemini-*`, `gpt-*`, and `kimi-*` on the lowercased bare model ID after any `<provider>/` prefix without restricting to a specific `cli`.
+**Why**: Multi-provider CLIs (`pi`, `opencode`, `copilot`) run models from multiple families (e.g. `google-vertex/gemini-4-argon` on `pi`) and need a fallback capacity before `gig models` populates the model cache.
+**Rejected**: Gating each family on a fixed list of CLIs, which leaves `capacity_tokens: null` whenever a multi-provider CLI uses a model family without a cached discovery entry.
+*Introduced by*: 261212-xzxy-chat-stats-effort-and-family-window

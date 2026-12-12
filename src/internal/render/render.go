@@ -282,9 +282,9 @@ func ChatList(rows []chats.Row, truncated bool, limit int) string {
 }
 
 // ChatStats renders one `gig chat stats` line: the chat, the window used (over
-// the capacity and its percentage when known), the turn's output tokens, model
-// and tps when known, and when it was observed. Fields from a transcript are
-// escaped like any other cell.
+// the capacity and its percentage when known), the turn's output tokens,
+// model, effort and tps when known, and when it was observed. Fields from a
+// transcript are escaped like any other cell.
 func ChatStats(s chats.Stats) string {
 	used := strconv.Itoa(s.UsedTokens)
 	if s.CapacityTokens != nil && *s.CapacityTokens > 0 {
@@ -296,6 +296,9 @@ func ChatStats(s chats.Stats) string {
 	}
 	if s.Model != nil {
 		parts = append(parts, "model="+EscapeCell(*s.Model))
+	}
+	if s.Effort != nil {
+		parts = append(parts, "effort="+EscapeCell(*s.Effort))
 	}
 	if s.TPS != nil {
 		parts = append(parts, "tps="+strconv.FormatFloat(*s.TPS, 'f', -1, 64))

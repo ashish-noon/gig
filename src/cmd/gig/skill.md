@@ -22,7 +22,7 @@ People and tools such as `fab` and `hexokit` use the same commands. Generate she
   <alias>` — list or edit shorthand aliases (quick→fast; research, think→session); `gig hook ls|add <name> -- <argv…>|rm <name>` — context hooks. All take `--json`.
 - `gig models [cli] [--cached | --refresh] [--json]` gives one summary row per CLI. `gig models <cli>` or `--json` lists models and efforts.
 - `gig chat path <cli>:<id>` names a chat's file (or an exported copy); `chat ls [--cli C] [--cwd DIR] [--limit N]` lists recent chats
-  newest first; `chat stats <cli>:<id>` gives the latest turn's `{model, used_tokens, capacity_tokens, output_tokens, tps, observed_at}`
+  newest first; `chat stats <cli>:<id>` gives the latest turn's `{model, effort, used_tokens, capacity_tokens, output_tokens, tps, observed_at}`
   (null when unknown; exit 1 with no measurement yet). All take `--json`; gig never prints chat content (Principle X). `--resume`/`--fork <cli>:<id>` on `who`/`start` reopen or branch one.
 - `gig events ls [cli]` lists installed CLIs and their moments; `install --by <tool> [--cli C] [--dry-run] -- <argv…>` writes marked hooks
   (placeholders `{cli}`, `{moment}`, `{chat_field}`, `{mid_turn_sources}`, `{idle_field}`); `rm --by <tool>` removes only that tool's; `status` reports current/stale/dangling. All take `--json`.

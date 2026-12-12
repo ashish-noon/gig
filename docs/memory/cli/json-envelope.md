@@ -112,11 +112,11 @@ Both arrays are always present. An explicitly empty CLI argument is an unknown-C
 ```json
 { "chat": "pi:01a268a0-bbfd-77ea-ad8a-ce211267067f", "cli": "pi",
   "id": "01a268a0-bbfd-77ea-ad8a-ce211267067f", "model": "google-vertex/gemini-4-argon",
-  "used_tokens": 87379, "capacity_tokens": 1000000, "output_tokens": 758,
+  "effort": "high", "used_tokens": 87379, "capacity_tokens": 1000000, "output_tokens": 758,
   "tps": null, "observed_at": "2026-12-12T05:07:46Z" }
 ```
 
-`used_tokens` is an integer above 0: the latest request's context occupancy, never a session total. `model`, `capacity_tokens`, `output_tokens` and `tps` are `null` when unknown; `output_tokens` is 0 or more, `tps` is a number above 0 rounded to one decimal and set only from timing the transcript records, and `observed_at` is RFC 3339 UTC. A chat with no current measurement is exit 1 with the operational error envelope, not a success envelope. See [commands](/cli/commands.md#requirement-gig-chat) and [chats](/resolution/chats.md).
+`used_tokens` is an integer above 0: the latest request's context occupancy, never a session total. `model`, `effort`, `capacity_tokens`, `output_tokens` and `tps` are `null` when unknown; `output_tokens` is 0 or more, `tps` is a number above 0 rounded to one decimal and set only from timing the transcript records, and `observed_at` is RFC 3339 UTC. A chat with no current measurement is exit 1 with the operational error envelope, not a success envelope. See [commands](/cli/commands.md#requirement-gig-chat) and [chats](/resolution/chats.md).
 
 ### Requirement: `gig events` results
 Every `gig events` subcommand with `--json` prints a schema-1 envelope with `result` and no `sources`; skipped definition and malformed-record warnings are in `warnings`.

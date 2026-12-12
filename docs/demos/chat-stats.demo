@@ -2,9 +2,11 @@
 # The fixture transcripts are synthetic (ids, token counts and timestamps only, no
 # conversation content) in the demo's throwaway HOME.
 mkdir -p "$HOME/.claude/projects/-home-demo-work"
-printf '%s\n' '{"type":"assistant","timestamp":"2026-12-12T05:07:46Z","isSidechain":false,"cwd":"/home/demo/work","message":{"model":"claude-opus-4-5","usage":{"input_tokens":2,"cache_read_input_tokens":28101,"cache_creation_input_tokens":12435,"output_tokens":99}},"content":"SANITIZED"}' > "$HOME/.claude/projects/-home-demo-work/6f1c2a9e-0000-4000-8000-000000000001.jsonl"
+printf '%s\n' '{"type":"assistant","timestamp":"2026-12-12T05:07:46Z","isSidechain":false,"cwd":"/home/demo/work","effort":"high","message":{"model":"claude-opus-4-5","usage":{"input_tokens":2,"cache_read_input_tokens":28101,"cache_creation_input_tokens":12435,"output_tokens":99}},"content":"SANITIZED"}' > "$HOME/.claude/projects/-home-demo-work/6f1c2a9e-0000-4000-8000-000000000001.jsonl"
 mkdir -p "$HOME/.codex/sessions/2026/12/12"
-printf '%s\n' '{"type":"session_meta","payload":{"id":"01a06319-6a63-7791-84df-86736cd58e2e","cwd":"/home/demo/work"}}' '{"type":"turn_context","payload":{"model":"gpt-6.2-sol"}}' '{"timestamp":"2026-12-12T05:00:00Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"total_tokens":20235,"output_tokens":52,"reasoning_output_tokens":8},"total_token_usage":{"total_tokens":20235},"model_context_window":258400}}}' > "$HOME/.codex/sessions/2026/12/12/rollout-2026-12-12T05-00-00-01a06319-6a63-7791-84df-86736cd58e2e.jsonl"
+printf '%s\n' '{"type":"session_meta","payload":{"id":"01a06319-6a63-7791-84df-86736cd58e2e","cwd":"/home/demo/work"}}' '{"type":"turn_context","payload":{"model":"gpt-6.2-sol","effort":"xhigh"}}' '{"timestamp":"2026-12-12T05:00:00Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"total_tokens":20235,"output_tokens":52,"reasoning_output_tokens":8},"total_token_usage":{"total_tokens":20235},"model_context_window":258400}}}' > "$HOME/.codex/sessions/2026/12/12/rollout-2026-12-12T05-00-00-01a06319-6a63-7791-84df-86736cd58e2e.jsonl"
+mkdir -p "$HOME/.pi/agent/sessions/--home-demo-work--"
+printf '%s\n' '{"type":"session","id":"01a26976-af6d-7136-b12e-baf84c35a9cf","cwd":"/home/demo/work"}' '{"type":"thinking_level_change","thinkingLevel":"high"}' '{"type":"message","timestamp":"2026-12-12T09:32:45Z","message":{"role":"assistant","provider":"google-vertex","model":"gemini-4-argon","durationMs":8446,"usage":{"input":398724,"output":87,"totalTokens":398811}}}' > "$HOME/.pi/agent/sessions/--home-demo-work--/2026-12-12T09-32-45-000Z_01a26976-af6d-7136-b12e-baf84c35a9cf.jsonl"
 mkdir -p "$HOME/.copilot/session-state/98c66a3f-9498-471e-90af-685027482971"
 printf '%s\n' 'id: 98c66a3f-9498-471e-90af-685027482971' 'cwd: /home/demo/work' > "$HOME/.copilot/session-state/98c66a3f-9498-471e-90af-685027482971/workspace.yaml"
 printf '%s\n' '{"type":"session.usage_record","timestamp":"2026-12-12T05:09:00Z","data":{"usage":{"model":"gpt-5.1","inputTokens":21823,"outputTokens":100,"reasoningTokens":0,"maxPromptTokens":922000,"duration":5000,"timeToFirstTokenMs":1000}}}' > "$HOME/.copilot/session-state/98c66a3f-9498-471e-90af-685027482971/events.jsonl"
@@ -12,6 +14,8 @@ mkdir -p "$HOME/.claude/projects/-home-demo-new"
 printf '%s\n' '{"type":"user","cwd":"/home/demo/new","content":"SANITIZED"}' > "$HOME/.claude/projects/-home-demo-new/6f1c2a9e-0000-4000-8000-000000000002.jsonl"
 gig chat stats claude:6f1c2a9e-0000-4000-8000-000000000001
 gig chat stats codex:01a06319-6a63-7791-84df-86736cd58e2e --json
+gig chat stats pi:01a26976-af6d-7136-b12e-baf84c35a9cf
+gig chat stats pi:01a26976-af6d-7136-b12e-baf84c35a9cf --json
 gig chat path copilot:98c66a3f-9498-471e-90af-685027482971
 gig chat ls --cli copilot
 gig chat stats copilot:98c66a3f-9498-471e-90af-685027482971

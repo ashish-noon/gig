@@ -117,11 +117,18 @@ func TestDefaultContextWindow(t *testing.T) {
 		{"kimi", "kimi-for-coding", 262144},
 		{"kimi", "moonshot/kimi-k3", 262144},
 		{"claude", "Claude-Opus-4-5", 200000},
+		{"pi", "google-vertex/gemini-4-argon", 1000000},
+		{"pi", "gemini-x", 1000000},
+		{"opencode", "anthropic/claude-opus-4-6", 200000},
+		{"opencode", "moonshot/kimi-k3", 262144},
+		{"claude", "gpt-5", 258400},
+		{"codex", "claude-opus", 200000},
+		{"kimi", "gpt-5", 258400},
 	}
 	for _, tc := range cases {
 		wantWindow(t, tc.cli+"/"+tc.model, DefaultContextWindow(tc.cli, tc.model), tc.want)
 	}
-	for _, tc := range [][2]string{{"claude", "gpt-5"}, {"codex", "claude-opus"}, {"pi", "gemini-x"}, {"kimi", "gpt-5"}, {"claude", ""}} {
+	for _, tc := range [][2]string{{"claude", ""}, {"pi", "mystery-model"}, {"opencode", "acme/custom-model"}, {"kimi", "claude"}} {
 		if got := DefaultContextWindow(tc[0], tc[1]); got != nil {
 			t.Errorf("DefaultContextWindow(%q, %q) = %d, want nil", tc[0], tc[1], *got)
 		}
@@ -175,6 +182,7 @@ func TestContextWindowFor(t *testing.T) {
 func TestContextWindowForWithoutCache(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	wantWindow(t, "claude", ContextWindowFor(shippedDef(t, "claude"), "claude-sonnet-4-5"), 200000)
+	wantWindow(t, "pi gemini family", ContextWindowFor(shippedDef(t, "pi"), "google-vertex/gemini-4-argon"), 1000000)
 }
 
 func TestRowJSONContextWindow(t *testing.T) {

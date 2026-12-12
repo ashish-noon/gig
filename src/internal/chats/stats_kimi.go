@@ -1,12 +1,13 @@
 package chats
 
 type kimiStatsLine struct {
-	Type       string  `json:"type"`
-	Time       float64 `json:"time"`
-	Model      string  `json:"model"`
-	UsageScope string  `json:"usageScope"`
-	Tokens     int     `json:"tokens"`
-	Usage      struct {
+	Type           string  `json:"type"`
+	Time           float64 `json:"time"`
+	Model          string  `json:"model"`
+	ThinkingEffort string  `json:"thinkingEffort"`
+	UsageScope     string  `json:"usageScope"`
+	Tokens         int     `json:"tokens"`
+	Usage          struct {
 		InputOther         int `json:"inputOther"`
 		InputCacheRead     int `json:"inputCacheRead"`
 		InputCacheCreation int `json:"inputCacheCreation"`
@@ -22,12 +23,17 @@ func parseKimiStats(data []byte) (measurement, bool) {
 	var m measurement
 	var have bool
 	var start float64 // time of the latest turn.prompt or tools.settled, ms
+	var effort string
 	forEachLine(data, func(line []byte) {
 		var l kimiStatsLine
 		if !decodeLine(line, &l) {
 			return
 		}
 		switch l.Type {
+		case "profile.bind":
+			if l.ThinkingEffort != "" {
+				effort = l.ThinkingEffort
+			}
 		case "turn.prompt", "tools.settled":
 			start = l.Time
 		case "usage.record":
@@ -39,7 +45,7 @@ func parseKimiStats(data []byte) (measurement, bool) {
 			if used <= 0 {
 				return
 			}
-			m = measurement{Model: l.Model, Used: used, Output: intPtr(u.Output), ObservedAt: epochMillis(l.Time)}
+			m = measurement{Model: l.Model, Effort: effort, Used: used, Output: intPtr(u.Output), ObservedAt: epochMillis(l.Time)}
 			if start > 0 && l.Time > start {
 				m.TPS = tokensPerSecond(u.Output, (l.Time-start)/1000)
 			}

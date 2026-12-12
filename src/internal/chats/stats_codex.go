@@ -22,9 +22,10 @@ type codexTokenUsage struct {
 }
 
 type codexPayload struct {
-	Type  string `json:"type"`
-	Model string `json:"model"`
-	Info  *struct {
+	Type   string `json:"type"`
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
+	Info   *struct {
 		Last               codexTokenUsage `json:"last_token_usage"`
 		Total              codexTokenUsage `json:"total_token_usage"`
 		ModelContextWindow int             `json:"model_context_window"`
@@ -37,6 +38,7 @@ type codexScan struct {
 	have    bool // a token_count was accepted
 	invalid bool // something ended its window since
 	model   string
+	effort  string
 	lastSum int // the cumulative total of the accepted token_count
 }
 
@@ -69,6 +71,9 @@ func (s *codexScan) consume(l codexLine, p codexPayload) {
 		if p.Model != "" {
 			s.model = p.Model
 		}
+		if p.Effort != "" {
+			s.effort = p.Effort
+		}
 	case l.Type == "compacted":
 		s.invalid = true
 	case l.Type == "event_msg" && slices.Contains(codexResetEvents, p.Type):
@@ -89,6 +94,7 @@ func (s *codexScan) tokenCount(l codexLine, p codexPayload) {
 	out := p.Info.Last.OutputTokens + p.Info.Last.ReasoningOutputTokens
 	s.m = measurement{
 		Model:      s.model,
+		Effort:     s.effort,
 		Used:       p.Info.Last.TotalTokens,
 		Capacity:   max(p.Info.ModelContextWindow, 0),
 		Output:     intPtr(out),

@@ -16,8 +16,8 @@ const (
 )
 
 // DefaultContextWindow is the built-in capacity of a known model family, or
-// nil. The match is on the model id after any provider/ prefix, so a
-// provider-qualified id resolves like a bare one.
+// nil. The match is on the model id after any provider/ prefix, across all
+// CLIs, so a provider-qualified id resolves like a bare one.
 func DefaultContextWindow(cli, modelID string) *int {
 	id := strings.ToLower(modelID)
 	if i := strings.LastIndex(id, "/"); i >= 0 {
@@ -25,13 +25,13 @@ func DefaultContextWindow(cli, modelID string) *int {
 	}
 	var window int
 	switch {
-	case cli == "claude" && (id == "opus" || id == "sonnet" || id == "haiku" || strings.HasPrefix(id, "claude-")):
+	case id == "opus" || id == "sonnet" || id == "haiku" || strings.HasPrefix(id, "claude-"):
 		window = claudeContextWindow
-	case (cli == "gemini" || cli == "agy") && strings.HasPrefix(id, "gemini-"):
+	case strings.HasPrefix(id, "gemini-"):
 		window = geminiContextWindow
-	case (cli == "codex" || cli == "copilot") && strings.HasPrefix(id, "gpt-"):
+	case strings.HasPrefix(id, "gpt-"):
 		window = gptContextWindow
-	case cli == "kimi" && strings.HasPrefix(id, "kimi-"):
+	case strings.HasPrefix(id, "kimi-"):
 		window = kimiContextWindow
 	default:
 		return nil

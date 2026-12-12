@@ -27,13 +27,14 @@ const statsExport = "export"
 var ErrNoMeasurement = errors.New("no current-window usage measurement yet")
 
 // Stats is the `gig chat stats` result: the context window the latest turn of
-// a chat occupied. It carries numbers, a model id and a timestamp, never
-// conversation text (Constitution X).
+// a chat occupied. It carries numbers, a model id, an effort level and a
+// timestamp, never conversation text (Constitution X).
 type Stats struct {
 	Chat           string   `json:"chat"`
 	CLI            string   `json:"cli"`
 	ID             string   `json:"id"`
 	Model          *string  `json:"model"`
+	Effort         *string  `json:"effort"`
 	UsedTokens     int      `json:"used_tokens"`
 	CapacityTokens *int     `json:"capacity_tokens"`
 	OutputTokens   *int     `json:"output_tokens"`
@@ -46,6 +47,7 @@ type Stats struct {
 // carried no usable timestamp.
 type measurement struct {
 	Model      string
+	Effort     string
 	Used       int
 	Capacity   int
 	Output     *int
@@ -165,6 +167,9 @@ func buildStats(def *clis.Definition, p Path, m measurement, capacity CapacityFu
 	}
 	if m.Model != "" {
 		s.Model = ptr(m.Model)
+	}
+	if m.Effort != "" {
+		s.Effort = ptr(m.Effort)
 	}
 	switch {
 	case m.Capacity > 0:

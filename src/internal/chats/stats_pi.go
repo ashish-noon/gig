@@ -3,14 +3,16 @@ package chats
 import "strings"
 
 type piStatsLine struct {
-	Type      string `json:"type"`
-	Timestamp string `json:"timestamp"`
-	Message   struct {
-		Role       string  `json:"role"`
-		Provider   string  `json:"provider"`
-		Model      string  `json:"model"`
-		DurationMs float64 `json:"durationMs"`
-		Usage      *struct {
+	Type          string `json:"type"`
+	Timestamp     string `json:"timestamp"`
+	ThinkingLevel string `json:"thinkingLevel"`
+	Message       struct {
+		Role          string  `json:"role"`
+		Provider      string  `json:"provider"`
+		Model         string  `json:"model"`
+		ThinkingLevel string  `json:"thinkingLevel"`
+		DurationMs    float64 `json:"durationMs"`
+		Usage         *struct {
 			Input       int `json:"input"`
 			Output      int `json:"output"`
 			CacheRead   int `json:"cacheRead"`
@@ -26,12 +28,17 @@ type piStatsLine struct {
 func parsePiStats(data []byte) (measurement, bool) {
 	var m measurement
 	var have bool
+	var thinkingLevel string
 	forEachLine(data, func(line []byte) {
 		var l piStatsLine
 		if !decodeLine(line, &l) {
 			return
 		}
 		switch {
+		case l.Type == "thinking_level_change":
+			if l.ThinkingLevel != "" {
+				thinkingLevel = l.ThinkingLevel
+			}
 		case l.Type == "compaction", l.Type == "model_change":
 			have = false
 		case l.Type == "message" && l.Message.Role == "assistant" && l.Message.Usage != nil:
@@ -43,8 +50,13 @@ func parsePiStats(data []byte) (measurement, bool) {
 			if used <= 0 {
 				return
 			}
+			effort := l.Message.ThinkingLevel
+			if effort == "" {
+				effort = thinkingLevel
+			}
 			m = measurement{
 				Model:      piModel(l.Message.Provider, l.Message.Model),
+				Effort:     effort,
 				Used:       used,
 				Output:     intPtr(u.Output),
 				TPS:        tokensPerSecond(u.Output, l.Message.DurationMs/1000),

@@ -10,11 +10,13 @@ import (
 const opencodeAutoModel = "auto"
 
 type opencodeBody struct {
-	Type  string `json:"type"`
-	Role  string `json:"role"`
-	Model struct {
+	Type    string `json:"type"`
+	Role    string `json:"role"`
+	Variant string `json:"variant"`
+	Model   struct {
 		ID         string `json:"id"`
 		ProviderID string `json:"providerID"`
+		Variant    string `json:"variant"`
 	} `json:"model"`
 	Tokens *struct {
 		Input     int `json:"input"`
@@ -69,8 +71,10 @@ func parseOpencodeStats(data []byte) (measurement, bool) {
 		if used <= 0 {
 			continue
 		}
+		model, effort := opencodeModelAndEffort(b, doc.Info)
 		return measurement{
-			Model:      opencodeModel(b, doc.Info),
+			Model:      model,
+			Effort:     effort,
 			Used:       used,
 			Output:     intPtr(out),
 			TPS:        tokensPerSecond(out, opencodeGenerationSeconds(b)),
@@ -78,6 +82,23 @@ func parseOpencodeStats(data []byte) (measurement, bool) {
 		}, true
 	}
 	return measurement{}, false
+}
+
+// opencodeModelAndEffort resolves providerID/id for a message that names its
+// model (else the session's own model; "auto" names none) and splits any
+// trailing #<variant> into Effort, falling back to the message/session variant
+// field.
+func opencodeModelAndEffort(b, info opencodeBody) (string, string) {
+	model := opencodeModel(b, info)
+	if base, variant, ok := strings.Cut(model, "#"); ok && base != "" {
+		return base, variant
+	}
+	for _, v := range []string{b.Variant, b.Model.Variant, info.Variant, info.Model.Variant} {
+		if v != "" {
+			return model, v
+		}
+	}
+	return model, ""
 }
 
 // opencodeModel is providerID/id for a message that names its model, else the

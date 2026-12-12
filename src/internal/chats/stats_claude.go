@@ -5,11 +5,13 @@ package chats
 const claudeSyntheticModel = "<synthetic>"
 
 type claudeStatsLine struct {
-	Type        string `json:"type"`
-	Subtype     string `json:"subtype"`
-	IsSidechain bool   `json:"isSidechain"`
-	Timestamp   string `json:"timestamp"`
-	Message     struct {
+	Type          string `json:"type"`
+	Subtype       string `json:"subtype"`
+	IsSidechain   bool   `json:"isSidechain"`
+	Timestamp     string `json:"timestamp"`
+	Effort        string `json:"effort"`
+	PerTurnEffort string `json:"perTurnEffort"`
+	Message       struct {
 		Model string `json:"model"`
 		Usage *struct {
 			Input         int `json:"input_tokens"`
@@ -44,7 +46,11 @@ func parseClaudeStats(data []byte) (measurement, bool) {
 			if model == claudeSyntheticModel {
 				model = ""
 			}
-			m = measurement{Model: model, Used: used, Output: intPtr(u.Output), ObservedAt: parseTime(l.Timestamp)}
+			effort := l.Effort
+			if effort == "" {
+				effort = l.PerTurnEffort
+			}
+			m = measurement{Model: model, Effort: effort, Used: used, Output: intPtr(u.Output), ObservedAt: parseTime(l.Timestamp)}
 			have = true
 		}
 	})

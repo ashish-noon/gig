@@ -238,12 +238,13 @@ func chatStatsCmd() *cobra.Command {
 		Use:   "stats <cli>:<id>",
 		Short: "Print how full an agent CLI's chat context is",
 		Long: `Print the context window the latest turn of one chat occupied: tokens used,
-the window's capacity when known, the output tokens of that turn, its model, its
-generation speed (tps) when the CLI records timing, and when it was observed.
-The reference is <cli>:<id>, checked in the order chat path checks it.
+the window's capacity when known, the output tokens of that turn, its model and
+effort when known, its generation speed (tps) when the CLI records timing, and
+when it was observed. The reference is <cli>:<id>, checked in the order chat
+path checks it.
 
-Only a bounded tail of the chat is read, and only its token, model and timing
-fields: gig never prints, copies or caches what the conversation says
+Only a bounded tail of the chat is read, and only its token, model, effort and
+timing fields: gig never prints, copies or caches what the conversation says
 (Principle X). used is the latest request's window, not a session total. The
 capacity comes from the transcript when it names one, else from gig's model
 metadata for that model (gig models), else it is null. A chat with no assistant

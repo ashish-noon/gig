@@ -99,12 +99,14 @@ func codexEvent(kind string) obj {
 }
 
 func TestParseCodex(t *testing.T) {
+	turn := codexTurn("gpt-6.2-sol")
+	turn["payload"].(obj)["effort"] = "xhigh"
 	m := mustParse(t, "codex", jl(t,
 		obj{"type": "session_meta", "payload": obj{"id": "x"}},
-		codexTurn("gpt-6.2-sol"),
+		turn,
 		codexTokenCount("2026-12-12T05:00:00Z", 20235, 52, 8, 20235, 258400),
 	))
-	if m.Used != 20235 || m.Capacity != 258400 || m.Model != "gpt-6.2-sol" || m.TPS != nil {
+	if m.Used != 20235 || m.Capacity != 258400 || m.Model != "gpt-6.2-sol" || m.Effort != "xhigh" || m.TPS != nil {
 		t.Errorf("measurement = %+v", m)
 	}
 	eqInt(t, "output", m.Output, 60)
@@ -176,15 +178,21 @@ func claudeAssistant(ts, model string, sidechain bool, in, cacheRead, cacheCreat
 }
 
 func TestParseClaude(t *testing.T) {
-	m := mustParse(t, "claude", jl(t,
-		claudeAssistant("2026-12-12T05:00:00.250Z", "claude-opus-4-5", false, 2, 28101, 12435, 99),
-	))
-	if m.Used != 2+28101+12435+99 || m.Model != "claude-opus-4-5" || m.Capacity != 0 || m.TPS != nil {
+	rec := claudeAssistant("2026-12-12T05:00:00.250Z", "claude-opus-4-5", false, 2, 28101, 12435, 99)
+	rec["effort"] = "high"
+	m := mustParse(t, "claude", jl(t, rec))
+	if m.Used != 2+28101+12435+99 || m.Model != "claude-opus-4-5" || m.Effort != "high" || m.Capacity != 0 || m.TPS != nil {
 		t.Errorf("measurement = %+v", m)
 	}
 	eqInt(t, "output", m.Output, 99)
 	if m.ObservedAt.Unix() != at("2026-12-12T05:00:00Z").Unix() {
 		t.Errorf("observed = %v", m.ObservedAt)
+	}
+	// perTurnEffort is used when effort is absent.
+	rec2 := claudeAssistant("2026-12-12T05:00:00Z", "claude-opus-4-5", false, 10, 0, 0, 5)
+	rec2["perTurnEffort"] = "medium"
+	if got := mustParse(t, "claude", jl(t, rec2)).Effort; got != "medium" {
+		t.Errorf("perTurnEffort fallback = %q, want medium", got)
 	}
 }
 
@@ -233,14 +241,23 @@ func piAssistant(ts, provider, model string, usage obj) obj {
 }
 
 func TestParsePi(t *testing.T) {
-	m := mustParse(t, "pi", jl(t, piAssistant("2026-12-12T05:07:46.123Z", "google-vertex", "gemini-3-flash-preview",
-		obj{"input": 5954, "output": 104, "cacheRead": 0, "cacheWrite": 0, "reasoning": 47, "totalTokens": 6058})))
-	if m.Used != 6058 || m.Model != "google-vertex/gemini-3-flash-preview" || m.Capacity != 0 {
+	m := mustParse(t, "pi", jl(t,
+		obj{"type": "thinking_level_change", "thinkingLevel": "high"},
+		piAssistant("2026-12-12T05:07:46.123Z", "google-vertex", "gemini-3-flash-preview",
+			obj{"input": 5954, "output": 104, "cacheRead": 0, "cacheWrite": 0, "reasoning": 47, "totalTokens": 6058})))
+	if m.Used != 6058 || m.Model != "google-vertex/gemini-3-flash-preview" || m.Effort != "high" || m.Capacity != 0 {
 		t.Errorf("measurement = %+v", m)
 	}
 	eqInt(t, "output (reasoning is already inside output)", m.Output, 104)
 	if m.TPS != nil {
 		t.Errorf("tps = %v, want nil without durationMs", *m.TPS)
+	}
+	// message.thinkingLevel overrides the tracked thinking_level_change.
+	msg := piAssistant("2026-12-12T05:08:00Z", "google-vertex", "gemini-3-flash-preview",
+		obj{"input": 100, "output": 10, "totalTokens": 110})
+	msg["message"].(obj)["thinkingLevel"] = "xhigh"
+	if got := mustParse(t, "pi", jl(t, obj{"type": "thinking_level_change", "thinkingLevel": "low"}, msg)).Effort; got != "xhigh" {
+		t.Errorf("message thinkingLevel = %q, want xhigh", got)
 	}
 }
 
@@ -292,10 +309,11 @@ func kimiUsage(timeMs int64, model string, other, cacheRead, cacheCreate, out in
 
 func TestParseKimi(t *testing.T) {
 	m := mustParse(t, "kimi", jl(t,
+		obj{"type": "profile.bind", "thinkingEffort": "high"},
 		obj{"type": "turn.prompt", "time": int64(1796980799000)},
 		kimiUsage(1796980809000, "kimi-for-coding", 21299, 100, 50, 200, "turn"),
 	))
-	if m.Used != 21299+100+50+200 || m.Model != "kimi-for-coding" || m.Capacity != 0 {
+	if m.Used != 21299+100+50+200 || m.Model != "kimi-for-coding" || m.Effort != "high" || m.Capacity != 0 {
 		t.Errorf("measurement = %+v", m)
 	}
 	eqInt(t, "output", m.Output, 200)
@@ -406,11 +424,19 @@ func TestParseAgy(t *testing.T) {
 		obj{"type": "PLANNER_RESPONSE", "created_at": "2026-12-12T05:00:10Z", "model": "gemini-3.1-pro-preview",
 			"input_tokens": 9429, "cache_read_tokens": 100, "output_tokens": 19},
 	))
-	if m.Used != 9429+100+19 || m.Model != "gemini-3.1-pro-preview" || m.TPS != nil || m.Capacity != 0 ||
+	if m.Used != 9429+100+19 || m.Model != "gemini-3.1-pro-preview" || m.Effort != "" || m.TPS != nil || m.Capacity != 0 ||
 		!m.ObservedAt.Equal(at("2026-12-12T05:00:10Z")) {
 		t.Errorf("measurement = %+v", m)
 	}
 	eqInt(t, "output", m.Output, 19)
+	// Suffixed agy model splits into family Model and Effort.
+	m = mustParse(t, "agy", jl(t,
+		obj{"type": "PLANNER_RESPONSE", "created_at": "2026-12-12T05:00:10Z", "model": "gemini-4-carbon-high",
+			"input_tokens": 100, "output_tokens": 10},
+	))
+	if m.Model != "gemini-4-carbon" || m.Effort != "high" {
+		t.Errorf("agy suffixed measurement = %+v, want gemini-4-carbon / high", m)
+	}
 	wantNone(t, "agy", jl(t, obj{"type": "USER_INPUT"}))
 	wantNone(t, "agy", jl(t, obj{"type": "PLANNER_RESPONSE", "input_tokens": 0, "output_tokens": 0}))
 }
@@ -451,16 +477,23 @@ func opencodeDoc(t *testing.T, info obj, messages ...obj) []byte {
 func TestParseOpencode(t *testing.T) {
 	doc := opencodeDoc(t, obj{"model": obj{"id": "fallback-model"}, "time": obj{"updated": int64(1796306449000)}},
 		obj{"type": "user"},
-		obj{"type": "assistant", "model": obj{"id": "gpt-x", "providerID": "acme"},
+		obj{"type": "assistant", "model": obj{"id": "gpt-x#high", "providerID": "acme"},
 			"tokens": obj{"input": 7997, "output": 45, "reasoning": 81, "cache": obj{"read": 1024, "write": 2}},
 			"time":   obj{"created": int64(1796306439529), "firstToken": int64(1796306442000), "completed": int64(1796306447000)}},
 	)
 	m := mustParse(t, "export", doc)
-	if m.Used != 7997+45+81+1024+2 || m.Model != "acme/gpt-x" || m.Capacity != 0 || m.ObservedAt.UnixMilli() != 1796306447000 {
+	if m.Used != 7997+45+81+1024+2 || m.Model != "acme/gpt-x" || m.Effort != "high" || m.Capacity != 0 || m.ObservedAt.UnixMilli() != 1796306447000 {
 		t.Errorf("measurement = %+v", m)
 	}
 	eqInt(t, "output", m.Output, 126)
 	eqTPS(t, m.TPS, 25.2) // 126 tokens over 5 s from first token
+	// Variant field fallback when model id carries no #variant.
+	docVariant := opencodeDoc(t, obj{},
+		obj{"type": "assistant", "variant": "medium", "model": obj{"id": "gpt-x", "providerID": "acme"},
+			"tokens": obj{"input": 10, "output": 5}})
+	if m := mustParse(t, "export", docVariant); m.Model != "acme/gpt-x" || m.Effort != "medium" {
+		t.Errorf("variant field measurement = %+v, want acme/gpt-x / medium", m)
+	}
 }
 
 func TestParseOpencodeVariants(t *testing.T) {

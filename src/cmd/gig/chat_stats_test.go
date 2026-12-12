@@ -19,6 +19,7 @@ type statsResult struct {
 	CLI            string   `json:"cli"`
 	ID             string   `json:"id"`
 	Model          *string  `json:"model"`
+	Effort         *string  `json:"effort"`
 	UsedTokens     int      `json:"used_tokens"`
 	CapacityTokens *int     `json:"capacity_tokens"`
 	OutputTokens   *int     `json:"output_tokens"`
@@ -102,13 +103,12 @@ func statsOpts(t *testing.T, home string, env ...string) opts {
 func TestChatStats_AllEightCLIs(t *testing.T) {
 	home := t.TempDir()
 	stateHome := filepath.Join(home, "state")
-	writeModelCache(t, stateHome, "pi", "pi", `[{"id":"google-vertex/gemini-4-argon","label":"","efforts":[],"default":false,"source":"tool","context_window":1000000}]`)
 	writeModelCache(t, stateHome, "kimi", "kimi", `[{"id":"kimi-for-coding","label":"","efforts":[],"default":false,"source":"tool","context_window":300000}]`)
 
 	opencodeBin := t.TempDir()
 	exportFile := filepath.Join(t.TempDir(), "export.json")
 	overwrite(t, exportFile, `{"info":{"model":{"id":"fallback"}},"messages":[{"type":"user","content":"`+chatMarker+`"},`+
-		`{"type":"assistant","content":"`+chatMarker+`","model":{"id":"gpt-x","providerID":"acme"},`+
+		`{"type":"assistant","content":"`+chatMarker+`","model":{"id":"gpt-x#high","providerID":"acme"},`+
 		`"tokens":{"input":1000,"output":100,"reasoning":20,"cache":{"read":50,"write":30}},`+
 		`"time":{"created":1796306439000,"firstToken":1796306440000,"completed":1796306446000}}]}`)
 	overwrite(t, filepath.Join(opencodeBin, "opencode"), "#!/bin/sh\n/bin/cat \"$FAKE_OPENCODE_EXPORT\"\n")
@@ -122,35 +122,39 @@ func TestChatStats_AllEightCLIs(t *testing.T) {
 		setup    func()
 		used     int
 		model    string
+		effort   string
 		capacity int // 0 = null
 		output   int // -1 = null
 		tps      float64
 	}{
-		{name: "claude", ref: "claude:" + claudeID, used: 1000 + 200 + 50 + 99, model: "claude-opus-4-5", capacity: 200000, output: 99,
+		{name: "claude", ref: "claude:" + claudeID, used: 1000 + 200 + 50 + 99, model: "claude-opus-4-5", effort: "high", capacity: 200000, output: 99,
 			setup: func() {
 				p := writeClaudeChat(t, filepath.Join(home, ".claude"), "p", claudeID, "/w")
-				overwrite(t, p, jsonl(t, rec{"type": "assistant", "timestamp": statsStamp, "isSidechain": false, "message": rec{
+				overwrite(t, p, jsonl(t, rec{"type": "assistant", "timestamp": statsStamp, "isSidechain": false, "effort": "high", "message": rec{
 					"model": "claude-opus-4-5", "usage": rec{"input_tokens": 1000, "cache_read_input_tokens": 200, "cache_creation_input_tokens": 50, "output_tokens": 99}}}))
 			}},
-		{name: "codex", ref: "codex:" + codexID, used: 20235, model: "gpt-6.2-sol", capacity: 258400, output: 60,
+		{name: "codex", ref: "codex:" + codexID, used: 20235, model: "gpt-6.2-sol", effort: "xhigh", capacity: 258400, output: 60,
 			setup: func() {
 				p := writeCodexChat(t, filepath.Join(home, ".codex"), codexID, "/w")
 				overwrite(t, p, jsonl(t,
-					rec{"type": "turn_context", "payload": rec{"model": "gpt-6.2-sol"}},
+					rec{"type": "turn_context", "payload": rec{"model": "gpt-6.2-sol", "effort": "xhigh"}},
 					rec{"timestamp": statsStamp, "type": "event_msg", "payload": rec{"type": "token_count", "info": rec{
 						"last_token_usage":  rec{"total_tokens": 20235, "output_tokens": 52, "reasoning_output_tokens": 8},
 						"total_token_usage": rec{"total_tokens": 20235}, "model_context_window": 258400}}}))
 			}},
-		{name: "pi", ref: "pi:" + piID, used: 87379, model: "google-vertex/gemini-4-argon", capacity: 1000000, output: 758, tps: 25,
+		{name: "pi", ref: "pi:" + piID, used: 87379, model: "google-vertex/gemini-4-argon", effort: "high", capacity: 1000000, output: 758, tps: 25,
 			setup: func() {
-				writePiStatsChat(t, home, piID, jsonl(t, rec{"type": "message", "timestamp": statsStamp, "message": rec{
-					"role": "assistant", "provider": "google-vertex", "model": "gemini-4-argon", "durationMs": 30320,
-					"usage": rec{"input": 86621, "output": 758, "reasoning": 100, "totalTokens": 87379}}}))
+				writePiStatsChat(t, home, piID, jsonl(t,
+					rec{"type": "thinking_level_change", "thinkingLevel": "high"},
+					rec{"type": "message", "timestamp": statsStamp, "message": rec{
+						"role": "assistant", "provider": "google-vertex", "model": "gemini-4-argon", "durationMs": 30320,
+						"usage": rec{"input": 86621, "output": 758, "reasoning": 100, "totalTokens": 87379}}}))
 			}},
-		{name: "kimi", ref: "kimi:" + kimiID, used: 32489, model: "kimi-for-coding", capacity: 300000, output: 311, tps: 31.1,
+		{name: "kimi", ref: "kimi:" + kimiID, used: 32489, model: "kimi-for-coding", effort: "medium", capacity: 300000, output: 311, tps: 31.1,
 			setup: func() {
 				p := writeKimiChat(t, filepath.Join(home, ".kimi-code"), "wd_x_1", kimiID, "/w")
 				overwrite(t, p, jsonl(t,
+					rec{"type": "profile.bind", "thinkingEffort": "medium"},
 					rec{"type": "turn.prompt", "time": int64(1796980799000)},
 					rec{"type": "usage.record", "model": "kimi-for-coding", "time": int64(1796980809000), "usageScope": "turn",
 						"usage": rec{"inputOther": 21299, "inputCacheRead": 0, "inputCacheCreation": 0, "output": 311}},
@@ -163,10 +167,10 @@ func TestChatStats_AllEightCLIs(t *testing.T) {
 						"model": "gpt-5.1", "inputTokens": 21823, "outputTokens": 100, "reasoningTokens": 0, "maxPromptTokens": 922000,
 						"duration": 5000, "timeToFirstTokenMs": 1000.0}}}), "")
 			}},
-		{name: "agy", ref: "agy:" + agyID, used: 9429 + 10 + 19, model: "gemini-3.1-pro-preview", capacity: 1000000, output: 19,
+		{name: "agy", ref: "agy:" + agyID, used: 9429 + 10 + 19, model: "gemini-4-carbon", effort: "high", capacity: 1000000, output: 19,
 			setup: func() {
 				p := writeAgyChat(t, filepath.Join(home, ".gemini", "antigravity-cli", "brain"), agyID)
-				overwrite(t, p, jsonl(t, rec{"type": "PLANNER_RESPONSE", "created_at": statsStamp, "model": "gemini-3.1-pro-preview",
+				overwrite(t, p, jsonl(t, rec{"type": "PLANNER_RESPONSE", "created_at": statsStamp, "model": "gemini-4-carbon-high",
 					"input_tokens": 9429, "cache_read_tokens": 10, "output_tokens": 19}))
 			}},
 		{name: "gemini", ref: "gemini:" + geminiID, used: 1080, model: "gemini-3-pro", capacity: 1000000, output: 80,
@@ -175,7 +179,7 @@ func TestChatStats_AllEightCLIs(t *testing.T) {
 				overwrite(t, p, jsonl(t, rec{"sessionId": geminiID}, rec{"type": "gemini", "timestamp": statsStamp, "model": "gemini-3-pro",
 					"tokens": rec{"input": 1000, "output": 50, "cached": 200, "thoughts": 30, "tool": 0, "total": 1080}}))
 			}},
-		{name: "opencode", ref: "opencode:" + opencodeID, used: 1200, model: "acme/gpt-x", capacity: 0, output: 120, tps: 20,
+		{name: "opencode", ref: "opencode:" + opencodeID, used: 1200, model: "acme/gpt-x", effort: "high", capacity: 258400, output: 120, tps: 20,
 			setup: func() {}},
 	}
 	for _, tc := range cases {
@@ -198,6 +202,12 @@ func TestChatStats_AllEightCLIs(t *testing.T) {
 			}
 			if got.Model == nil || *got.Model != tc.model {
 				t.Errorf("model = %v, want %q", got.Model, tc.model)
+			}
+			switch {
+			case tc.effort == "" && got.Effort != nil:
+				t.Errorf("effort = %q, want null", *got.Effort)
+			case tc.effort != "" && (got.Effort == nil || *got.Effort != tc.effort):
+				t.Errorf("effort = %v, want %q", got.Effort, tc.effort)
 			}
 			switch {
 			case tc.capacity == 0 && got.CapacityTokens != nil:
@@ -241,13 +251,13 @@ func TestChatStats_JSONShapeHasEveryFieldEvenWhenNull(t *testing.T) {
 	if err := json.Unmarshal(env["result"], &result); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"chat", "cli", "id", "model", "used_tokens", "capacity_tokens", "output_tokens", "tps", "observed_at"} {
+	for _, key := range []string{"chat", "cli", "id", "model", "effort", "used_tokens", "capacity_tokens", "output_tokens", "tps", "observed_at"} {
 		if _, ok := result[key]; !ok {
 			t.Errorf("result lacks %q: %s", key, r.stdout)
 		}
 	}
-	if string(result["capacity_tokens"]) != "null" || string(result["tps"]) != "null" {
-		t.Errorf("unknown capacity and tps must be null: %s", r.stdout)
+	if string(result["effort"]) != "null" || string(result["capacity_tokens"]) != "null" || string(result["tps"]) != "null" {
+		t.Errorf("unknown effort, capacity and tps must be null: %s", r.stdout)
 	}
 	var warnings []string
 	if err := json.Unmarshal(env["warnings"], &warnings); err != nil || len(warnings) != 0 {
@@ -257,14 +267,12 @@ func TestChatStats_JSONShapeHasEveryFieldEvenWhenNull(t *testing.T) {
 
 func TestChatStats_HumanLine(t *testing.T) {
 	home := t.TempDir()
-	writeModelCache(t, filepath.Join(home, "state"), "pi", "pi",
-		`[{"id":"google-vertex/gemini-4-argon","label":"","efforts":[],"default":false,"source":"tool","context_window":1000000}]`)
 	writePiStatsChat(t, home, piID, jsonl(t, rec{"type": "message", "timestamp": "2026-12-12T05:07:46Z", "message": rec{
-		"role": "assistant", "provider": "google-vertex", "model": "gemini-4-argon",
+		"role": "assistant", "provider": "google-vertex", "model": "gemini-4-argon", "thinkingLevel": "high",
 		"usage": rec{"input": 86621, "output": 758, "totalTokens": 87379}}}))
 	r := runEnv(t, statsOpts(t, home), "chat", "stats", "pi:"+piID)
 	noSecret(t, r)
-	want := "pi:" + piID + "  87379/1000000 (8.7%)  out=758  model=google-vertex/gemini-4-argon  2026-12-12T05:07:46Z\n"
+	want := "pi:" + piID + "  87379/1000000 (8.7%)  out=758  model=google-vertex/gemini-4-argon  effort=high  2026-12-12T05:07:46Z\n"
 	if r.exit != 0 || r.stdout != want {
 		t.Errorf("exit %d\nstdout %q\nwant   %q", r.exit, r.stdout, want)
 	}
