@@ -676,7 +676,7 @@ func (m *modelsEnv) writeCodexEfforts(spec string, age time.Duration) {
 	m.writeEntryFor("codex", spec, age,
 		modelRow{ID: "gpt-6.2-sol", Efforts: []string{"low", "max", "ultra"}, Source: "tool"},
 		modelRow{ID: "gpt-6-luna", Efforts: []string{"low", "medium", "high", "xhigh", "max", "max"}, Source: "tool"},
-		modelRow{ID: "gpt-6-astra", Efforts: []string{"ultra"}, Source: "tool"},
+		modelRow{ID: "gpt-6.3-astra", Efforts: []string{"ultra"}, Source: "tool"},
 		modelRow{ID: "gpt-5.6-sol", Efforts: []string{"ultra"}, Source: "tool"})
 }
 
