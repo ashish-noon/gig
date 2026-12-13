@@ -246,8 +246,9 @@ path checks it.
 Only a bounded tail of the chat is read, and only its token, model, effort and
 timing fields: gig never prints, copies or caches what the conversation says
 (Principle X). used is the latest request's window, not a session total. The
-capacity comes from the transcript when it names one, else from gig's model
-metadata for that model (gig models), else it is null. A chat with no assistant
+JSON capacity_source is reported for the session's own window, catalog for an
+exact model capacity, or inferred for a predecessor or line default. Both
+capacity fields are null when the window is unknown. A chat with no assistant
 turn yet, or whose last event was a compaction, rollback or model change, has no
 current measurement.
 

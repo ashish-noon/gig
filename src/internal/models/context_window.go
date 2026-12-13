@@ -1,55 +1,108 @@
 package models
 
 import (
+	"path"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/sahil87/gig/internal/clis"
 )
 
-// The built-in family capacities, in tokens, for models whose source reports
-// none (claude, agy and gemini print no capacity during discovery).
-const (
-	claudeContextWindow = 200000
-	geminiContextWindow = 1000000
-	gptContextWindow    = 258400
-	kimiContextWindow   = 262144
-)
-
-// DefaultContextWindow is the built-in capacity of a known model family, or
-// nil. The match is on the model id after any provider/ prefix, across all
-// CLIs, so a provider-qualified id resolves like a bare one.
-func DefaultContextWindow(cli, modelID string) *int {
-	id := strings.ToLower(modelID)
-	if i := strings.LastIndex(id, "/"); i >= 0 {
-		id = id[i+1:]
-	}
-	var window int
-	switch {
-	case id == "opus" || id == "sonnet" || id == "haiku" || strings.HasPrefix(id, "claude-"):
-		window = claudeContextWindow
-	case strings.HasPrefix(id, "gemini-"):
-		window = geminiContextWindow
-	case strings.HasPrefix(id, "gpt-"):
-		window = gptContextWindow
-	case strings.HasPrefix(id, "kimi-"):
-		window = kimiContextWindow
-	default:
-		return nil
-	}
-	return &window
+var releasePatterns = []*regexp.Regexp{
+	regexp.MustCompile(`^(claude-[a-z]+)-([0-9]{1,2})(?:[-.]([0-9]{1,2}))?((?:-[a-z]+)*)$`),
+	regexp.MustCompile(`^(gpt|gemini)-([0-9]{1,2})(?:\.([0-9]{1,2}))?((?:-[a-z]+)*)$`),
+	regexp.MustCompile(`^(kimi-k)([0-9]{1,2})(?:\.([0-9]{1,2}))?((?:-[a-z]+)*)$`),
 }
 
-// ContextWindowFor resolves the capacity of one model of def without running
-// discovery: the cached row for that id (an entry of any age), then the family
-// table. A model the CLI does not report and the table does not know is nil.
-func ContextWindowFor(def *clis.Definition, model string) *int {
-	if model == "" {
-		return nil
-	}
-	for _, row := range Known(def) {
-		if row.ID == model && row.ContextWindow != nil {
-			return row.ContextWindow
+type release struct {
+	line    string
+	version int
+}
+
+func parseRelease(id string) (release, bool) {
+	for _, pattern := range releasePatterns {
+		match := pattern.FindStringSubmatch(id)
+		if match != nil {
+			major, _ := strconv.Atoi(match[2])
+			minor, _ := strconv.Atoi(match[3])
+			return release{line: match[1] + match[4], version: major*100 + minor}, true
 		}
 	}
-	return DefaultContextWindow(def.Name, model)
+	return release{}, false
+}
+
+var documentedWindows = map[string]int{
+	"claude-fable-5": 1000000, "claude-fable-5-2": 1000000,
+	"claude-mythos-5": 1000000,
+	"claude-opus-4-5": 200000, "claude-opus-4-6": 1000000,
+	"claude-sonnet-4-5": 200000, "claude-sonnet-4-6": 1000000,
+	"claude-haiku-4-5": 200000, "claude-haiku-5-5": 1000000,
+}
+
+func ContextWindowFor(def *clis.Definition, model string) (*int, string) {
+	if model == "" {
+		return nil, ""
+	}
+	entry := knownEntry(def)
+	if entry == nil {
+		return resolveCapacity(model, nil, nil)
+	}
+	return resolveCapacity(model, entry.Models, entry.ContextWindows)
+}
+
+func resolveCapacity(model string, rows []Row, catalog map[string]int) (*int, string) {
+	for _, row := range rows {
+		if row.ID == model && row.ContextWindow != nil && *row.ContextWindow > 0 {
+			return row.ContextWindow, "catalog"
+		}
+	}
+	id := path.Base(strings.ToLower(model))
+	if capacity := catalog[id]; capacity > 0 {
+		return &capacity, "catalog"
+	}
+	if capacity := documentedWindows[id]; capacity > 0 {
+		return &capacity, "catalog"
+	}
+	target, versioned := parseRelease(id)
+	if versioned {
+		if nearest := predecessorWindow(target, path.Dir(strings.ToLower(model)), rows, catalog); nearest > 0 {
+			return &nearest, "inferred"
+		}
+	}
+	var capacity int
+	switch {
+	case strings.HasPrefix(target.line, "gemini"):
+		capacity = 1000000
+	case strings.HasPrefix(target.line, "gpt"):
+		capacity = 258400
+	case id == "kimi-for-coding" || strings.HasPrefix(target.line, "kimi-k"):
+		capacity = 262144
+	default:
+		return nil, ""
+	}
+	return &capacity, "inferred"
+}
+
+func predecessorWindow(target release, provider string, rows []Row, catalog map[string]int) int {
+	bestVersion, bestCapacity := -1, 0
+	consider := func(candidate string, capacity int) {
+		previous, valid := parseRelease(candidate)
+		if valid && capacity > 0 && previous.line == target.line && previous.version <= target.version && previous.version > bestVersion {
+			bestVersion, bestCapacity = previous.version, capacity
+		}
+	}
+	for _, row := range rows {
+		candidate := strings.ToLower(row.ID)
+		if row.ContextWindow != nil && path.Dir(candidate) == provider {
+			consider(path.Base(candidate), *row.ContextWindow)
+		}
+	}
+	for candidate, capacity := range catalog {
+		consider(candidate, capacity)
+	}
+	for candidate, capacity := range documentedWindows {
+		consider(candidate, capacity)
+	}
+	return bestCapacity
 }

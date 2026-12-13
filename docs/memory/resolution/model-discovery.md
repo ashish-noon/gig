@@ -81,7 +81,7 @@ For `gig models`, an entry is **fresh** when it matches the definition's current
 - **THEN** discovery runs again; an entry 23 h old with the same spec is served
 
 ### Requirement: Context window
-`models.Row` SHALL carry `context_window` (a pointer, omitted from JSON when nil) holding the capacity in tokens a discovery source reported. The merge keeps a source's value and never invents one, so `gig models --json` shows only what a source reported. `models.DefaultContextWindow(cli, modelID)` is the built-in family table used only as a fallback across all CLIs: `opus`, `sonnet`, `haiku` or `claude-*` is 200000; `gemini-*` is 1000000; `gpt-*` is 258400; `kimi-*` is 262144. The match is on the id after any `provider/` prefix, case-insensitively, regardless of `cli`; anything else is nil. `models.ContextWindowFor(def, model)` resolves one model without discovery: the cached row for that exact id (an entry of any age, read as `Known` reads it) when it has a window, then the family table, else nil. `gig chat stats` uses it for a model whose transcript names no capacity ([chats](/resolution/chats.md)).
+`models.Row` SHALL carry `context_window` (a pointer, omitted from JSON when nil) holding the capacity in tokens a discovery source reported. The merge keeps a source's value and never invents one, so `gig models --json` shows only what a source reported. Claude discovery also caches capacities from the newest usable published Claude Code catalog without adding picker rows. `models.ContextWindowFor` reads only cached evidence and built-in defaults. It prefers an exact model capacity, then the nearest known release at or below the requested version in the same line and variant. Cached rows used for inheritance must share the requested provider prefix. Documented offline capacities cover Claude releases; established line defaults cover GPT, Gemini and Kimi. An ambiguous ID with no matching capacity or default yields null.
 
 #### Scenario: Cache beats the family table
 - **GIVEN** a cached kimi row `kimi-for-coding` with `context_window` 300000
@@ -195,7 +195,7 @@ The lookup runs outside the menu event loop. Esc leaves the loading view and mak
 *Introduced by*: 261211-onot-reverify-agy-definition
 
 ### Family context windows match on bare model ID across all CLIs
-**Decision**: `models.DefaultContextWindow(cli, modelID)` matches `claude-*`/`opus`/`sonnet`/`haiku`, `gemini-*`, `gpt-*`, and `kimi-*` on the lowercased bare model ID after any `<provider>/` prefix without restricting to a specific `cli`.
+**Decision**: Resolve built-in release capacities by model ID across CLIs. Scope inheritance from discovery rows to the same provider prefix and variant.
 **Why**: Multi-provider CLIs (`pi`, `opencode`, `copilot`) run models from multiple families (e.g. `google-vertex/gemini-4-argon` on `pi`) and need a fallback capacity before `gig models` populates the model cache.
 **Rejected**: Gating each family on a fixed list of CLIs, which leaves `capacity_tokens: null` whenever a multi-provider CLI uses a model family without a cached discovery entry.
 *Introduced by*: 261212-xzxy-chat-stats-effort-and-family-window

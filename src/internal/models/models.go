@@ -48,7 +48,7 @@ type Row struct {
 	Default bool     `json:"default"`
 	Source  string   `json:"source"`
 	// ContextWindow is the capacity in tokens a source reported, nil when none
-	// did. Merge never invents one; DefaultContextWindow is the stats fallback.
+	// did. Merge never invents one; ContextWindowFor is the stats fallback.
 	ContextWindow *int `json:"context_window,omitempty"`
 }
 

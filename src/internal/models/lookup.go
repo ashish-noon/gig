@@ -139,7 +139,11 @@ func discoverOne(def *clis.Definition, dir string, dirErr error, opt Options) An
 	env.reaper = opt.Reaper
 	found, err := discoverWith(spec, env)
 	if err == nil {
-		a.cache(def.Name, path, Entry{CLI: def.Name, FetchedAt: opt.Now, Discover: spec, Default: found.Default, Models: found.Models})
+		entry := Entry{CLI: def.Name, FetchedAt: opt.Now, Discover: spec, Default: found.Default, Models: found.Models}
+		if spec.Reader == clis.ReaderClaude {
+			entry.ContextWindows = claudeCatalogWindows(env)
+		}
+		a.cache(def.Name, path, entry)
 		a.From, a.Answered, a.FetchedAt = FromDiscovered, true, opt.Now.UTC().Truncate(time.Second).Format(time.RFC3339)
 		a.Models = Merge(found, def)
 		return a

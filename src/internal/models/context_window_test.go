@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/sahil87/gig/internal/clis"
 )
 
 func intPtr(v int) *int { return &v }
@@ -105,9 +107,6 @@ func TestDefaultContextWindow(t *testing.T) {
 		cli, model string
 		want       int
 	}{
-		{"claude", "opus", 200000},
-		{"claude", "sonnet", 200000},
-		{"claude", "haiku", 200000},
 		{"claude", "claude-opus-4-5", 200000},
 		{"gemini", "gemini-3-pro", 1000000},
 		{"agy", "gemini-3.1-pro-preview", 1000000},
@@ -118,18 +117,18 @@ func TestDefaultContextWindow(t *testing.T) {
 		{"kimi", "moonshot/kimi-k3", 262144},
 		{"claude", "Claude-Opus-4-5", 200000},
 		{"pi", "google-vertex/gemini-4-argon", 1000000},
-		{"pi", "gemini-x", 1000000},
-		{"opencode", "anthropic/claude-opus-4-6", 200000},
+		{"pi", "gemini-4-flash", 1000000},
+		{"opencode", "anthropic/claude-opus-4-6", 1000000},
 		{"opencode", "moonshot/kimi-k3", 262144},
 		{"claude", "gpt-5", 258400},
-		{"codex", "claude-opus", 200000},
 		{"kimi", "gpt-5", 258400},
 	}
 	for _, tc := range cases {
-		wantWindow(t, tc.cli+"/"+tc.model, DefaultContextWindow(tc.cli, tc.model), tc.want)
+		got, _ := resolveCapacity(tc.model, nil, nil)
+		wantWindow(t, tc.cli+"/"+tc.model, got, tc.want)
 	}
 	for _, tc := range [][2]string{{"claude", ""}, {"pi", "mystery-model"}, {"opencode", "acme/custom-model"}, {"kimi", "claude"}} {
-		if got := DefaultContextWindow(tc[0], tc[1]); got != nil {
+		if got, _ := resolveCapacity(tc[1], nil, nil); got != nil {
 			t.Errorf("DefaultContextWindow(%q, %q) = %d, want nil", tc[0], tc[1], *got)
 		}
 	}
@@ -155,6 +154,70 @@ func TestMergePreservesContextWindow(t *testing.T) {
 	wantWindow(t, "winner", merged.ContextWindow, 1)
 }
 
+func TestCapacityPredecessor(t *testing.T) {
+	rows := []Row{
+		{ID: "gpt-5.9-mini", ContextWindow: intPtr(900)},
+		{ID: "gpt-5.10-mini", ContextWindow: intPtr(1000)},
+		{ID: "gpt-5.12-mini", ContextWindow: intPtr(1200)},
+		{ID: "gpt-5.11", ContextWindow: intPtr(1100)},
+		{ID: "other/gpt-5.11-mini", ContextWindow: intPtr(911)},
+		{ID: "gemini-3.1-pro", ContextWindow: intPtr(310)},
+		{ID: "kimi-k3.1-pro", ContextWindow: intPtr(301)},
+	}
+	for _, tc := range []struct {
+		model  string
+		want   int
+		source string
+	}{
+		{"claude-fable-5.4", 1000000, "inferred"},
+		{"anthropic/claude-fable-5-4", 1000000, "inferred"},
+		{"claude-fable-4", 0, ""},
+		{"claude-fable-5-20261213", 0, ""},
+		{"gpt-5.11-mini", 1000, "inferred"},
+		{"gpt-5.10-mini", 1000, "catalog"},
+		{"other/gpt-5.12-mini", 911, "inferred"},
+		{"gpt-5.8-mini", 258400, "inferred"},
+		{"gemini-3.2-pro", 310, "inferred"},
+		{"kimi-k3.2-pro", 301, "inferred"},
+		{"acme/custom-model", 0, ""},
+		{"claude-unreleased-1", 0, ""},
+		{"opus", 0, ""},
+		{"fable", 0, ""},
+	} {
+		got, source := resolveCapacity(tc.model, rows, nil)
+		if source != tc.source || (tc.want == 0) != (got == nil) || got != nil && *got != tc.want {
+			t.Errorf("%s: capacity %v (%s), want %d (%s)", tc.model, got, source, tc.want, tc.source)
+		}
+	}
+}
+
+func TestClaudePublishedCatalogInStats(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	file := filepath.Join(dir, "cache", "model-catalog", "published-test.json")
+	writeTestFile(t, file, `{"fetchedAt":42,"document":{"surfaces":{"cc":{"model_selector_config":[{"id":"cc",
+		"models":[{"id":"claude-fable-5-3","runtime":{"max_input_tokens":800000}}],
+		"provider_alias_targets":{"fable":{"default":"claude-fable-5-3"}}}]}}}}`)
+	def := shippedDef(t, "claude")
+	answer := Lookup([]*clis.Definition{def}, Options{Refresh: true})[0]
+	if answer.From != FromDiscovered || len(answer.Warnings) > 0 {
+		t.Fatalf("discovery: %+v", answer)
+	}
+	if row := findRow(answer.Models, "claude-fable-5-3"); row != nil {
+		t.Fatal("the published catalog added an unconfigured picker option")
+	}
+	for _, tc := range []struct{ model, source string }{
+		{"claude-fable-5-3", "catalog"}, {"fable", "catalog"}, {"claude-fable-5.4", "inferred"},
+	} {
+		got, source := ContextWindowFor(def, tc.model)
+		wantWindow(t, tc.model, got, 800000)
+		if source != tc.source {
+			t.Errorf("%s: source = %s, want %s", tc.model, source, tc.source)
+		}
+	}
+}
+
 func TestContextWindowFor(t *testing.T) {
 	state := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", state)
@@ -168,21 +231,27 @@ func TestContextWindowFor(t *testing.T) {
 			{ID: "openrouter/acme/inkling", Source: SourceTool, ContextWindow: intPtr(524288)},
 		},
 	})
-	wantWindow(t, "cache beats family", ContextWindowFor(def, "kimi-for-coding"), 300000)
-	wantWindow(t, "exact provider id", ContextWindowFor(def, "openrouter/acme/inkling"), 524288)
-	wantWindow(t, "family fallback", ContextWindowFor(def, "kimi-k2"), 262144)
-	if got := ContextWindowFor(def, "mystery-model"); got != nil {
+	checkContextWindow(t, def, "kimi-for-coding", 300000)
+	checkContextWindow(t, def, "openrouter/acme/inkling", 524288)
+	checkContextWindow(t, def, "kimi-k2", 262144)
+	if got, _ := ContextWindowFor(def, "mystery-model"); got != nil {
 		t.Errorf("unknown model window = %d, want nil", *got)
 	}
-	if got := ContextWindowFor(def, ""); got != nil {
+	if got, _ := ContextWindowFor(def, ""); got != nil {
 		t.Errorf("empty model window = %d, want nil", *got)
 	}
 }
 
+func checkContextWindow(t *testing.T, def *clis.Definition, model string, want int) {
+	t.Helper()
+	got, _ := ContextWindowFor(def, model)
+	wantWindow(t, model, got, want)
+}
+
 func TestContextWindowForWithoutCache(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	wantWindow(t, "claude", ContextWindowFor(shippedDef(t, "claude"), "claude-sonnet-4-5"), 200000)
-	wantWindow(t, "pi gemini family", ContextWindowFor(shippedDef(t, "pi"), "google-vertex/gemini-4-argon"), 1000000)
+	checkContextWindow(t, shippedDef(t, "claude"), "claude-sonnet-4-5", 200000)
+	checkContextWindow(t, shippedDef(t, "pi"), "google-vertex/gemini-4-argon", 1000000)
 }
 
 func TestRowJSONContextWindow(t *testing.T) {
