@@ -37,6 +37,7 @@ type Stats struct {
 	Effort         *string  `json:"effort"`
 	UsedTokens     int      `json:"used_tokens"`
 	CapacityTokens *int     `json:"capacity_tokens"`
+	CapacitySource *string  `json:"capacity_source"`
 	OutputTokens   *int     `json:"output_tokens"`
 	TPS            *float64 `json:"tps"`
 	ObservedAt     string   `json:"observed_at"`
@@ -86,7 +87,7 @@ func parseStats(reader string, data []byte) (measurement, error) {
 // CapacityFunc resolves a model's context window from gig's model metadata, nil
 // when it is not known. The caller supplies it: only the models command reads
 // the model cache and discovery, so this package does not import them.
-type CapacityFunc func(def *clis.Definition, model string) *int
+type CapacityFunc func(def *clis.Definition, model string) (*int, string)
 
 // ReadStats locates a chat, as Locate does, and reports its latest usage
 // measurement. The capacity is the transcript's own when it reports one, else
@@ -174,8 +175,13 @@ func buildStats(def *clis.Definition, p Path, m measurement, capacity CapacityFu
 	switch {
 	case m.Capacity > 0:
 		s.CapacityTokens = &m.Capacity
+		s.CapacitySource = ptr("reported")
 	case m.Model != "" && capacity != nil:
-		s.CapacityTokens = capacity(def, m.Model)
+		tokens, source := capacity(def, m.Model)
+		if tokens != nil {
+			s.CapacityTokens = tokens
+			s.CapacitySource = ptr(source)
+		}
 	}
 	observed := m.ObservedAt
 	if observed.IsZero() {

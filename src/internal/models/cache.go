@@ -35,15 +35,22 @@ func entryPath(stateDir, cli string) string {
 // Known returns the definition's models and any cached models for its current
 // discover spec. It uses entries of any age without refreshing them.
 func Known(def *clis.Definition) []Row {
+	if entry := knownEntry(def); entry != nil {
+		return Merge(entry.found(), def)
+	}
+	return Merge(Found{}, def)
+}
+
+func knownEntry(def *clis.Definition) *Entry {
 	if def.Discover.Configured() {
 		if dir, err := StateDir(); err == nil {
 			entry, err := readEntry(entryPath(dir, def.Name))
 			if err == nil && entry != nil && entry.sameSpec(*def.Discover) {
-				return Merge(entry.found(), def)
+				return entry
 			}
 		}
 	}
-	return Merge(Found{}, def)
+	return nil
 }
 
 // KnownEfforts returns the efforts Known lists for model without running discovery.
@@ -60,12 +67,13 @@ func KnownEfforts(def *clis.Definition, model string) []string {
 // with the definition's models, so definition edits show at once), when, and
 // for which discover spec.
 type Entry struct {
-	Schema    int           `json:"schema"`
-	CLI       string        `json:"cli"`
-	FetchedAt time.Time     `json:"fetched_at"`
-	Discover  clis.Discover `json:"discover"`
-	Default   string        `json:"default"`
-	Models    []Row         `json:"models"`
+	Schema         int            `json:"schema"`
+	CLI            string         `json:"cli"`
+	FetchedAt      time.Time      `json:"fetched_at"`
+	Discover       clis.Discover  `json:"discover"`
+	Default        string         `json:"default"`
+	Models         []Row          `json:"models"`
+	ContextWindows map[string]int `json:"context_windows,omitempty"`
 }
 
 // sameSpec reports whether the entry was written for spec.

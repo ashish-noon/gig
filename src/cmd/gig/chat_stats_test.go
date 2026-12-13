@@ -22,6 +22,7 @@ type statsResult struct {
 	Effort         *string  `json:"effort"`
 	UsedTokens     int      `json:"used_tokens"`
 	CapacityTokens *int     `json:"capacity_tokens"`
+	CapacitySource *string  `json:"capacity_source"`
 	OutputTokens   *int     `json:"output_tokens"`
 	TPS            *float64 `json:"tps"`
 	ObservedAt     string   `json:"observed_at"`
@@ -179,7 +180,7 @@ func TestChatStats_AllEightCLIs(t *testing.T) {
 				overwrite(t, p, jsonl(t, rec{"sessionId": geminiID}, rec{"type": "gemini", "timestamp": statsStamp, "model": "gemini-3-pro",
 					"tokens": rec{"input": 1000, "output": 50, "cached": 200, "thoughts": 30, "tool": 0, "total": 1080}}))
 			}},
-		{name: "opencode", ref: "opencode:" + opencodeID, used: 1200, model: "acme/gpt-x", effort: "high", capacity: 258400, output: 120, tps: 20,
+		{name: "opencode", ref: "opencode:" + opencodeID, used: 1200, model: "acme/gpt-x", effort: "high", output: 120, tps: 20,
 			setup: func() {}},
 	}
 	for _, tc := range cases {
@@ -191,6 +192,10 @@ func TestChatStats_AllEightCLIs(t *testing.T) {
 				o.env = []string{"PATH=" + opencodeBin, "XDG_STATE_HOME=" + stateHome, "FAKE_OPENCODE_EXPORT=" + exportFile}
 			}
 			got, r := statsJSON(t, o, tc.ref)
+			wantSource := map[string]string{"codex": "reported", "copilot": "reported", "kimi": "catalog", "claude": "catalog", "pi": "inferred", "agy": "inferred", "gemini": "inferred"}[tc.name]
+			if (got.CapacitySource == nil) != (wantSource == "") || got.CapacitySource != nil && *got.CapacitySource != wantSource {
+				t.Errorf("capacity_source = %v, want %q", got.CapacitySource, wantSource)
+			}
 			if r.exit != 0 {
 				t.Fatalf("exit %d, stderr %q", r.exit, r.stderr)
 			}
@@ -251,12 +256,12 @@ func TestChatStats_JSONShapeHasEveryFieldEvenWhenNull(t *testing.T) {
 	if err := json.Unmarshal(env["result"], &result); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"chat", "cli", "id", "model", "effort", "used_tokens", "capacity_tokens", "output_tokens", "tps", "observed_at"} {
+	for _, key := range []string{"chat", "cli", "id", "model", "effort", "used_tokens", "capacity_tokens", "capacity_source", "output_tokens", "tps", "observed_at"} {
 		if _, ok := result[key]; !ok {
 			t.Errorf("result lacks %q: %s", key, r.stdout)
 		}
 	}
-	if string(result["effort"]) != "null" || string(result["capacity_tokens"]) != "null" || string(result["tps"]) != "null" {
+	if string(result["effort"]) != "null" || string(result["capacity_tokens"]) != "null" || string(result["capacity_source"]) != "null" || string(result["tps"]) != "null" {
 		t.Errorf("unknown effort, capacity and tps must be null: %s", r.stdout)
 	}
 	var warnings []string
