@@ -17,13 +17,11 @@ People and tools such as `fab` and `hexokit` use the same commands. Generate she
   against its `verified`, and shows how gig picked the session preset. Exit 1 if any check fails, 0 otherwise.
 - `gig preset ls|show|use|put|set|unset|mv|rm|cp` manages presets. `use <name>` and `use --clear` set the
   default; `put <name> [--check]` replaces one from JSON on stdin; `set`/`unset` edit a field; all take `--json`.
-- `gig role ls|add <name> --by <tool> [--about T]|rm <name> --by <tool>` — list
-  roles; register or remove a tool's role. `gig alias ls|add <alias> <role>|rm
-  <alias>` — list or edit shorthand aliases (quick→fast; research, think→session); `gig hook ls|add <name> -- <argv…>|rm <name>` — context hooks. All take `--json`.
+- `gig role ls|add <name> --by <tool> [--about T]|rm <name> --by <tool>` — list or edit tool roles. `gig alias ls|add <alias> <role>|rm <alias>` — shorthand aliases (quick→fast; research, think→session). `gig hook ls|add <name> -- <argv…>|rm <name>` — context hooks. All take `--json`.
 - `gig models [cli] [--cached | --refresh] [--json]` gives one summary row per CLI. `gig models <cli>` or `--json` lists models and efforts.
 - `gig chat path <cli>:<id>` names a chat's file (or an exported copy); `chat ls [--cli C] [--cwd DIR] [--limit N]` lists recent chats
-  newest first; `chat stats <cli>:<id>` gives the latest turn's `{model, effort, used_tokens, capacity_tokens, capacity_source, output_tokens, tps, observed_at}`
-  (null when unknown; exit 1 with no measurement yet). All take `--json`; gig never prints chat content (Principle X). `--resume`/`--fork <cli>:<id>` on `who`/`start` reopen or branch one.
+  newest first; `chat stats <cli>:<id>` gives `{model, effort, used_tokens, capacity_tokens, capacity_source, output_tokens, tps, observed_at}`
+  (exit 1 with no measurement yet); `--resume`/`--fork <cli>:<id>` on `who`/`start` reopen or branch one. Passive commands never print chat content; `chat export <cli>:<id> [--summary F|-] [--no-native] [--redact] [--out F.tar.gz]` saves a private `YYMMDD-xxxxxx` snapshot under `<state>/gig/exports/` (`ls|show|rm|render`), and `chat import <id-or-path> --cli C [--cwd D] [--mode auto|native|canonical|prompt]` restores native (`claude|codex|pi|copilot`) or prompt fallback. All take `--json` (Principle X/XI).
 - `gig events ls [cli]` lists installed CLIs and their moments; `install --by <tool> [--cli C] [--dry-run] -- <argv…>` writes marked hooks
   (placeholders `{cli}`, `{moment}`, `{chat_field}`, `{mid_turn_sources}`, `{idle_field}`); `rm --by <tool>` removes only that tool's; `status` reports current/stale/dangling. All take `--json`.
   Entries get the CLI payload on stdin, discard output and always exit 0, so a hook never injects context, answers a permission or blocks a tool (Principle XI).

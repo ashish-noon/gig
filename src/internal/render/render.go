@@ -307,6 +307,92 @@ func ChatStats(s chats.Stats) string {
 	return strings.Join(parts, "  ")
 }
 
+// ChatExport renders `gig chat export`: one line with the snapshot id, path,
+// and optional archive path.
+func ChatExport(res chats.ExportResult) string {
+	if res.Archive != nil {
+		return fmt.Sprintf("%s  %s  (%s)\n", EscapeCell(res.ID), EscapeCell(res.Path), EscapeCell(*res.Archive))
+	}
+	return fmt.Sprintf("%s  %s\n", EscapeCell(res.ID), EscapeCell(res.Path))
+}
+
+// ChatExportList renders `gig chat export ls` as aligned columns.
+func ChatExportList(rows []chats.ExportListRow) string {
+	table := make([][]string, len(rows))
+	for i, r := range rows {
+		native := "no"
+		if r.HasNative {
+			native = "yes"
+		}
+		summary := "no"
+		if r.HasSummary {
+			summary = "yes"
+		}
+		redacted := "no"
+		if r.Redacted {
+			redacted = "yes"
+		}
+		origin := r.Origin.CLI + ":" + r.Origin.ID
+		table[i] = []string{
+			EscapeCell(r.ID),
+			EscapeCell(origin),
+			strconv.Itoa(r.TurnCount),
+			native,
+			summary,
+			redacted,
+			EscapeCell(r.ExportedAt),
+			EscapeCell(r.Path),
+		}
+	}
+	return columns([]string{"ID", "ORIGIN", "TURNS", "NATIVE", "SUMMARY", "REDACTED", "EXPORTED", "PATH"}, table)
+}
+
+// ChatExportShow renders `gig chat export show` metadata and paths without
+// dumping conversation text.
+func ChatExportShow(res chats.ExportShowResult) string {
+	rows := [][]string{
+		{"id", EscapeCell(res.ID)},
+		{"origin", EscapeCell(res.Origin.CLI + ":" + res.Origin.ID)},
+		{"exported_at", EscapeCell(res.ExportedAt)},
+		{"turns", strconv.Itoa(res.TurnCount)},
+		{"digest", EscapeCell(res.Digest)},
+		{"redacted", strconv.FormatBool(res.Redacted)},
+		{"path", EscapeCell(res.Path)},
+		{"transcript", EscapeCell(res.Transcript)},
+	}
+	if res.Parent != nil {
+		rows = append(rows, []string{"parent", EscapeCell(*res.Parent)})
+	}
+	if res.Origin.Cwd != "" {
+		rows = append(rows, []string{"cwd", EscapeCell(res.Origin.Cwd)})
+	}
+	if res.Origin.Model != "" {
+		rows = append(rows, []string{"model", EscapeCell(res.Origin.Model)})
+	}
+	if res.SummaryPath != nil {
+		rows = append(rows, []string{"summary", EscapeCell(*res.SummaryPath)})
+	}
+	if res.NativeDir != nil {
+		rows = append(rows, []string{"native_dir", EscapeCell(*res.NativeDir)})
+	}
+	if len(res.NativeFiles) > 0 {
+		rows = append(rows, []string{"native_files", EscapeCell(strings.Join(res.NativeFiles, ", "))})
+	}
+	return columns(nil, rows)
+}
+
+// ChatImport renders `gig chat import` for native/canonical or prompt modes.
+func ChatImport(res chats.ImportResult) string {
+	if res.Mode == chats.ImportModePrompt && res.Prompt != nil {
+		return *res.Prompt + "\n"
+	}
+	chat := ""
+	if res.Chat != nil {
+		chat = *res.Chat
+	}
+	return fmt.Sprintf("%s  (%s)  %s\n", EscapeCell(chat), EscapeCell(res.Mode), EscapeCell(res.Path))
+}
+
 func SkillDirs(rows []clis.SkillDirs) string {
 	var table [][]string
 	for _, row := range rows {

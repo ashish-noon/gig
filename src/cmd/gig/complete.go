@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/sahil87/gig/internal/chats"
 	"github.com/sahil87/gig/internal/clis"
 	"github.com/sahil87/gig/internal/config"
 	"github.com/sahil87/gig/internal/hooks"
@@ -246,4 +247,41 @@ func completeChatReferences(cmd *cobra.Command, args []string, prefix string) ([
 	}
 	matches, _ := completeNames(names, prefix)
 	return matches, cobra.ShellCompDirectiveNoFileComp | cobra.ShellCompDirectiveNoSpace
+}
+
+func completeExportIDs(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+	rows, err := chats.ListBundles(0)
+	if err != nil {
+		return cobra.NoFileCompletions(cmd, args, prefix)
+	}
+	names := make([]string, 0, len(rows))
+	for _, r := range rows {
+		names = append(names, r.ID)
+	}
+	return completeNames(names, prefix)
+}
+
+func completeImportSources(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+	if len(args) != 0 {
+		return cobra.NoFileCompletions(cmd, args, prefix)
+	}
+	rows, err := chats.ListBundles(0)
+	if err != nil {
+		return nil, cobra.ShellCompDirectiveDefault
+	}
+	names := make([]string, 0, len(rows))
+	for _, r := range rows {
+		names = append(names, r.ID)
+	}
+	matches, _ := completeNames(names, prefix)
+	return matches, cobra.ShellCompDirectiveDefault
+}
+
+func completeImportModes(_ *cobra.Command, _ []string, prefix string) ([]string, cobra.ShellCompDirective) {
+	return completeNames([]string{
+		chats.ImportModeAuto,
+		chats.ImportModeCanonical,
+		chats.ImportModeNative,
+		chats.ImportModePrompt,
+	}, prefix)
 }

@@ -28,13 +28,15 @@ type RoleEntry struct {
 	Effort string `yaml:"effort,omitempty" json:"effort,omitempty"`
 }
 
-// Can describes what a CLI supports. Resume and Fork are derived from
-// chat.resume and chat.fork rather than written by a definition.
+// Can describes what a CLI supports. Resume, Fork, Export and Import are
+// derived from chat.* rather than written by a definition.
 type Can struct {
 	Run    bool     `yaml:"run" json:"run"`
 	Effort []string `yaml:"effort,omitempty" json:"effort,omitempty"`
 	Resume bool     `yaml:"resume" json:"resume"`
 	Fork   bool     `yaml:"fork" json:"fork"`
+	Export bool     `yaml:"export" json:"export"`
+	Import bool     `yaml:"import" json:"import"`
 	Native bool     `yaml:"native" json:"native"`
 }
 
@@ -50,12 +52,14 @@ type ChatReader struct {
 	Reader string `yaml:"reader" json:"reader"`
 }
 
-// Chat is a CLI's chat facts: the id grammar and how to locate, list, resume
-// and fork a chat.
+// Chat is a CLI's chat facts: the id grammar and how to locate, list, export,
+// import, resume and fork a chat.
 type Chat struct {
 	ID     string      `yaml:"id,omitempty" json:"id,omitempty"`
 	Locate *ChatLocate `yaml:"locate,omitempty" json:"locate,omitempty"`
 	Live   *ChatReader `yaml:"live,omitempty" json:"live,omitempty"`
+	Export *ChatReader `yaml:"export,omitempty" json:"export,omitempty"`
+	Import *ChatReader `yaml:"import,omitempty" json:"import,omitempty"`
 	Resume []string    `yaml:"resume,omitempty" json:"resume,omitempty"`
 	Fork   []string    `yaml:"fork,omitempty" json:"fork,omitempty"`
 }

@@ -1,6 +1,6 @@
 ---
 type: memory
-description: "Agent CLI definitions covering YAML format, the eight shipped CLIs, placeholders, empty-argument dropping and executable lookup, headless prompt delivery, env references, model discovery, process, skills with call-time path expansion, screen patterns, chat facts (id, locate, live, resume, fork, start_prompt), lifecycle events (installer, path, moments, payload, reply, note), verified versions, extends flattening, user overrides and fail-open validation."
+description: "Agent CLI definitions covering YAML format, the eight shipped CLIs, placeholders, empty-argument dropping and executable lookup, headless prompt delivery, env references, model discovery, process, skills with call-time path expansion, screen patterns, chat facts (id, locate, live, export, import, resume, fork, start_prompt), lifecycle events, verified versions, extends flattening, user overrides and fail-open validation."
 ---
 # Agent CLI Definitions
 
@@ -22,7 +22,7 @@ A definition SHALL be a YAML file whose keys are `description`, `start`, `run`, 
 | `run` | Argument list for a headless run. Optional |
 | `prompt` | How a prompt is delivered: `stdin` (default), `argument`, or `flag:<name>` such as `flag:-p` |
 | `roles` | Map of role name to `{model, effort}`, with both fields optional |
-| `can` | `{run, effort, resume, fork, native}`: `run` bool, `effort` list of supported levels, `resume` and `fork` bool, `native` bool |
+| `can` | `{run, effort, resume, fork, export, import, native}`: booleans and `effort` list of supported levels |
 | `skill_prefix` | Character the CLI uses to invoke a skill, `$` for codex and `/` for the rest |
 | `extends` | Name of one parent definition |
 | `env` | Map of environment variable name to a `$OTHER` reference |
@@ -30,7 +30,7 @@ A definition SHALL be a YAML file whose keys are `description`, `start`, `run`, 
 | `process` | The process the CLI runs as: `{binary, comm?, host?, version?}`. Optional |
 | `skills` | Where the CLI loads skills from: `{dirs?, project?}`. Optional |
 | `screen` | Screen patterns: `{composer?, layouts?, dialogs?, walls?, paste_chips?, image_chips?, popups?}`. Optional |
-| `chat` | Chat facts: `{id, locate, live?, resume?, fork?}`. Optional |
+| `chat` | Chat facts: `{id, locate, live?, export?, import?, resume?, fork?}`. Optional |
 | `start_prompt` | How a start command takes an opening prompt: `argument` or `flag:<name>`. Optional |
 | `events` | Lifecycle-event facts: `{installer, path, moments, payload?, reply?, note?}`. Optional |
 | `verified` | The CLI version these facts were last checked against. Optional |
@@ -139,6 +139,8 @@ The chip patterns are matched against the capture with all whitespace removed. `
 | `id` | The CLI's chat-id grammar as an RE2 pattern. Required when any other `chat` key is set |
 | `locate` | `{reader: <name>}` or `{export: <argv>}` — exactly one. Readers: `agy`, `claude`, `codex`, `copilot`, `gemini`, `kimi`, `pi` |
 | `live` | `{reader: <name>}`; only `claude` |
+| `export` | `{reader: <name>}`; known: `agy`, `claude`, `codex`, `copilot`, `kimi`, `opencode`, `pi` |
+| `import` | `{reader: <name>}`; known: `claude`, `codex`, `copilot`, `pi` |
 | `resume` | argv appended to the start command to resume a chat; must contain `{id}` |
 | `fork` | argv appended to the start command to fork a chat; must contain `{id}` |
 
@@ -146,7 +148,7 @@ The chip patterns are matched against the capture with all whitespace removed. `
 
 `start_prompt` is `argument` or `flag:<name>` (the `prompt` grammar without `stdin`); unset means the start command takes no opening prompt.
 
-`can.resume` and `can.fork` are derived: true exactly when the flattened `chat.resume` / `chat.fork` is set. A file MAY still write `can.resume` or `can.fork`, but a value that disagrees with the derived one makes the definition invalid, skipped with a warning naming the key.
+`can.resume`, `can.fork`, `can.export` and `can.import` are derived: true exactly when the flattened `chat.resume`, `chat.fork`, `chat.export` / `chat.import` is set. A file MAY still write those `can.*` booleans, but a value that disagrees with the derived one makes the definition invalid, skipped with a warning naming the key.
 
 #### Scenario: Resume without an id grammar
 - **GIVEN** a user file `clis/x.yaml` with `chat: { resume: ["--resume", "{id}"] }` and no `chat.id`
@@ -214,7 +216,7 @@ A definition MAY extend one parent, resolved by name against the merged shipped 
 - Lists (`start`, `run`, `can.effort`) share one rule: absent inherits the parent's list, present replaces it, and an explicitly empty list replaces it with nothing. `run: []` therefore removes the headless form.
 - `discover` is replaced whole: absent inherits the parent's, present replaces it entirely, and `discover: {}` replaces it with no discovery.
 - `process`, `skills` and `screen` follow the same replace-whole rule as `discover`.
-- `chat` merges per sub-key: `id`, `locate`, `live`, `resume` and `fork` each replace the parent's when set. `start_prompt` is a scalar: the child's non-empty value wins.
+- `chat` merges per sub-key: `id`, `locate`, `live`, `export`, `import`, `resume` and `fork` each replace the parent's when set. `start_prompt` is a scalar: the child's non-empty value wins.
 - `events` merges per sub-key: `installer`, `path`, `reply` and `note` are child-wins when present (including an explicitly empty `reply` or `note`); `moments` merge per moment (a child's list replaces the parent's for that moment); `payload` merges per field.
 - `verified` takes the child's value when non-empty.
 - `start` MUST be non-empty after flattening.
@@ -253,21 +255,21 @@ gig SHALL ship `agy`, `claude`, `codex`, `copilot`, `gemini`, `kimi`, `opencode`
 - copilot `start` is `copilot --yolo --model {model} --reasoning-effort {effort}`; `run` adds `-s` after `--yolo`.
 - opencode `start` is `opencode --auto -m {model}` and `run` is `opencode run --auto -m {model}`. Both take `-m` for the model, effort is the model's `#variant`, and the prompt for `run` is a positional argument. It ships no model for any role, so `-m` drops when no model is set and opencode uses its own default.
 - pi `start` is `pi --model {model} --thinking {effort}` and `run` is `pi -p --model {model} --thinking {effort}`, with the prompt on stdin for `run` and a positional argument for `start`. `can.effort` is pi's seven thinking levels `off, minimal, low, medium, high, xhigh, max`. It ships no model and no effort for any role, so both placeholders drop with their flag and pi uses its own defaults (`settings.json` `defaultProvider`/`defaultModel`/`defaultThinkingLevel`) unless a preset names them. `skill_prefix` is `/skill:`, a multi-character string the field accepts as written.
-- `can.resume` and `can.fork` follow each CLI's `chat.resume`/`chat.fork`: claude, codex, agy, kimi, opencode, copilot and pi can resume; claude, codex and pi can fork. Except for claude, `native` is `false` for all eight.
+- `can.resume`, `can.fork`, `can.export` and `can.import` follow each CLI's `chat.*` keys: claude, codex, agy, kimi, opencode, copilot and pi can resume; claude, codex and pi can fork; all seven non-gemini CLIs set `chat.export` (`can.export: true`); `claude`, `codex`, `pi` and `copilot` set `chat.import` (`can.import: true`); `gemini` sets neither. Except for claude, `native` is `false` for all eight.
 - Discovery: agy, claude, codex, kimi and pi carry `discover: { reader: agy }`, `{ reader: claude }`, `{ reader: codex }`, `{ reader: kimi }` and `{ reader: pi }`; copilot, gemini and opencode have none.
 
 **Chat facts**
 
-| CLI | `chat.id` | `chat.locate` | `chat.live` | `chat.resume` | `chat.fork` | `start_prompt` |
-|-----|-----------|---------------|-------------|---------------|-------------|----------------|
-| claude | lowercase UUID | `claude` | `claude` | `--resume <id>` | `--resume <id> --fork-session` | `argument` |
-| codex | UUID, any case | `codex` | — | `resume <id>` | `fork <id>` | `argument` |
-| agy | UUID, any case | `agy` | — | `--conversation <id>` | — | `flag:--prompt-interactive` |
-| gemini | lowercase UUID | `gemini` | — | — | — | — |
-| kimi | `session_<lowercase UUID>` | `kimi` | — | `--session <id>` | — | — |
-| opencode | `ses_<12 hex><14 alnum>` | `session export --sanitize` | — | `--session <id>` | — | `flag:--prompt` |
-| copilot | UUID, any case | `copilot` | — | `--resume=<id>` | — | `flag:--interactive` |
-| pi | UUID, any case | `pi` | — | `--session <id>` | `--fork <id>` | `argument` |
+| CLI | `chat.id` | `chat.locate` | `chat.live` | `chat.export` | `chat.import` | `chat.resume` | `chat.fork` | `start_prompt` |
+|-----|-----------|---------------|-------------|---------------|---------------|---------------|-------------|----------------|
+| claude | lowercase UUID | `claude` | `claude` | `claude` | `claude` | `--resume <id>` | `--resume <id> --fork-session` | `argument` |
+| codex | UUID, any case | `codex` | — | `codex` | `codex` | `resume <id>` | `fork <id>` | `argument` |
+| agy | UUID, any case | `agy` | — | `agy` | — | `--conversation <id>` | — | `flag:--prompt-interactive` |
+| gemini | lowercase UUID | `gemini` | — | — | — | — | — | — |
+| kimi | `session_<lowercase UUID>` | `kimi` | — | `kimi` | — | `--session <id>` | — | — |
+| opencode | `ses_<12 hex><14 alnum>` | `session export --sanitize` | — | `opencode` | — | `--session <id>` | — | `flag:--prompt` |
+| copilot | UUID, any case | `copilot` | — | `copilot` | `copilot` | `--resume=<id>` | — | `flag:--interactive` |
+| pi | UUID, any case | `pi` | — | `pi` | `pi` | `--session <id>` | `--fork <id>` | `argument` |
 
 The reader names in the table select a built-in reader ([chats](/resolution/chats.md)). opencode's locate is the export argv `opencode session export --sanitize -- {id}`. pi's `chat.id` is a case-insensitive UUID, so a custom `--session-id` token that is not a UUID is not a chat gig locates. The chat facts were checked against the verified versions below; gemini is unverified (not installed) and keeps hexokit's reader.
 

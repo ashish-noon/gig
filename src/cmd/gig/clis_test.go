@@ -1137,7 +1137,7 @@ func TestClis_ListIsUnchangedByDiscover(t *testing.T) {
 	}
 }
 
-// can.resume and can.fork are derived from chat.resume and chat.fork.
+// can.resume, can.fork, can.export and can.import are derived from chat.*.
 func TestClis_CanResumeAndForkAreDerived(t *testing.T) {
 	r := runEnv(t, opts{env: []string{"PATH=" + t.TempDir()}}, "clis", "--json")
 	if r.exit != 0 || r.stderr != "" {
@@ -1149,24 +1149,32 @@ func TestClis_CanResumeAndForkAreDerived(t *testing.T) {
 			Can  struct {
 				Resume bool `json:"resume"`
 				Fork   bool `json:"fork"`
+				Export bool `json:"export"`
+				Import bool `json:"import"`
 			} `json:"can"`
 		} `json:"result"`
 	}
 	if err := json.Unmarshal([]byte(r.stdout), &env); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string][2]bool{
-		"agy": {true, false}, "claude": {true, true}, "codex": {true, true},
-		"copilot": {true, false}, "gemini": {false, false}, "kimi": {true, false},
-		"opencode": {true, false}, "pi": {true, true},
+	want := map[string][4]bool{
+		"agy":      {true, false, true, false},
+		"claude":   {true, true, true, true},
+		"codex":    {true, true, true, true},
+		"copilot":  {true, false, true, true},
+		"gemini":   {false, false, false, false},
+		"kimi":     {true, false, true, false},
+		"opencode": {true, false, true, false},
+		"pi":       {true, true, true, true},
 	}
 	for _, row := range env.Result {
 		w, ok := want[row.Name]
 		if !ok {
 			t.Fatalf("unexpected CLI %s", row.Name)
 		}
-		if row.Can.Resume != w[0] || row.Can.Fork != w[1] {
-			t.Errorf("%s: can.resume=%v can.fork=%v, want %v %v", row.Name, row.Can.Resume, row.Can.Fork, w[0], w[1])
+		if row.Can.Resume != w[0] || row.Can.Fork != w[1] || row.Can.Export != w[2] || row.Can.Import != w[3] {
+			t.Errorf("%s: can.resume=%v can.fork=%v can.export=%v can.import=%v, want %v",
+				row.Name, row.Can.Resume, row.Can.Fork, row.Can.Export, row.Can.Import, w)
 		}
 	}
 }

@@ -24,6 +24,7 @@ discover: { reader: kimi }
 chat:
   id: '^session_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   locate: { reader: kimi }
+  export: { reader: kimi }
   resume: ["--session", "{id}"]
 verified: "2.9.0"
 # Events: kimi 2.9.0 [[hooks]] tables in config.toml. Only event/matcher/command

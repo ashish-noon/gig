@@ -172,10 +172,16 @@ func export(def *clis.Definition, id string) (string, error) {
 }
 
 // ensureExportDir creates the export directory chain private (0700 per
-// component) and verifies every gig-owned component: a symlink or a
+// component) and verifies every gig-owned component.
+func ensureExportDir(cli string) (string, error) {
+	return ensureStateSubdir("chats", cli)
+}
+
+// ensureStateSubdir creates a subdirectory chain under <state>/gig/ private
+// (0700 per component) and verifies every gig-owned component: a symlink or a
 // foreign-owned directory anywhere on the chain is refused, so nothing can
 // redirect creation, pruning or writing outside the state home.
-func ensureExportDir(cli string) (string, error) {
+func ensureStateSubdir(parts ...string) (string, error) {
 	state, err := config.StateDir()
 	if err != nil {
 		return "", err
@@ -185,7 +191,7 @@ func ensureExportDir(cli string) (string, error) {
 		return "", err
 	}
 	cur := root
-	for _, part := range []string{filepath.Base(state), "chats", cli} {
+	for _, part := range append([]string{filepath.Base(state)}, parts...) {
 		cur = filepath.Join(cur, part)
 		if err := ensureDirComponent(cur); err != nil {
 			return "", err

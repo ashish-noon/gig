@@ -214,6 +214,7 @@ var questionCommands = [][]string{
 	{"hook", "ls"},
 	{"hook", "add", "here", "--", "true"},
 	{"chat", "ls"},
+	{"chat", "export", "ls"},
 	{"events", "ls"},
 	{"doctor"},
 	{"skill"},

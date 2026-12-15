@@ -26,6 +26,7 @@ screen:
 chat:
   id: '^ses_[0-9a-f]{12}[A-Za-z0-9]{14}$'
   locate: { export: [opencode, session, export, --sanitize, --, "{id}"] }
+  export: { reader: opencode }
   resume: ["--session", "{id}"]
 start_prompt: "flag:--prompt"
 verified: "2.4.4"

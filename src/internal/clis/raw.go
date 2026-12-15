@@ -65,6 +65,8 @@ type rawChat struct {
 	ID     string      `yaml:"id"`
 	Locate *ChatLocate `yaml:"locate"`
 	Live   *ChatReader `yaml:"live"`
+	Export *ChatReader `yaml:"export"`
+	Import *ChatReader `yaml:"import"`
 	Resume []string    `yaml:"resume"`
 	Fork   []string    `yaml:"fork"`
 }
@@ -74,7 +76,7 @@ func (c *rawChat) chat() *Chat {
 	if c == nil {
 		return nil
 	}
-	return &Chat{ID: c.ID, Locate: c.Locate, Live: c.Live, Resume: c.Resume, Fork: c.Fork}
+	return &Chat{ID: c.ID, Locate: c.Locate, Live: c.Live, Export: c.Export, Import: c.Import, Resume: c.Resume, Fork: c.Fork}
 }
 
 // rawProcess keeps "host absent" apart from "host is an empty string", so a
@@ -92,6 +94,8 @@ type rawCan struct {
 	Effort []string `yaml:"effort"`
 	Resume *bool    `yaml:"resume"`
 	Fork   *bool    `yaml:"fork"`
+	Export *bool    `yaml:"export"`
+	Import *bool    `yaml:"import"`
 	Native *bool    `yaml:"native"`
 }
 
@@ -382,13 +386,14 @@ func checkNonEmpty(field string, values []string) error {
 
 // The built-in chat readers a definition may name.
 const (
-	ChatReaderAgy     = "agy"
-	ChatReaderClaude  = "claude"
-	ChatReaderCodex   = "codex"
-	ChatReaderCopilot = "copilot"
-	ChatReaderGemini  = "gemini"
-	ChatReaderKimi    = "kimi"
-	ChatReaderPi      = "pi"
+	ChatReaderAgy      = "agy"
+	ChatReaderClaude   = "claude"
+	ChatReaderCodex    = "codex"
+	ChatReaderCopilot  = "copilot"
+	ChatReaderGemini   = "gemini"
+	ChatReaderKimi     = "kimi"
+	ChatReaderOpencode = "opencode"
+	ChatReaderPi       = "pi"
 )
 
 // ChatLocateReaders lists the readers chat.locate may name, in the order
@@ -397,6 +402,12 @@ var ChatLocateReaders = []string{ChatReaderAgy, ChatReaderClaude, ChatReaderCode
 
 // ChatLiveReaders lists the readers chat.live may name.
 var ChatLiveReaders = []string{ChatReaderClaude}
+
+// ChatExportReaders lists the readers chat.export may name.
+var ChatExportReaders = []string{ChatReaderAgy, ChatReaderClaude, ChatReaderCodex, ChatReaderCopilot, ChatReaderKimi, ChatReaderOpencode, ChatReaderPi}
+
+// ChatImportReaders lists the readers chat.import may name.
+var ChatImportReaders = []string{ChatReaderClaude, ChatReaderCodex, ChatReaderCopilot, ChatReaderPi}
 
 // checkChatShape validates a chat's structure. It does not require chat.id;
 // the merged definition must set one when any other key is present.
@@ -424,6 +435,12 @@ func checkChatShape(c *Chat) error {
 	}
 	if c.Live != nil && !slices.Contains(ChatLiveReaders, c.Live.Reader) {
 		return fmt.Errorf("chat.live.reader %q is not a known reader (known: %s)", c.Live.Reader, strings.Join(ChatLiveReaders, ", "))
+	}
+	if c.Export != nil && !slices.Contains(ChatExportReaders, c.Export.Reader) {
+		return fmt.Errorf("chat.export.reader %q is not a known reader (known: %s)", c.Export.Reader, strings.Join(ChatExportReaders, ", "))
+	}
+	if c.Import != nil && !slices.Contains(ChatImportReaders, c.Import.Reader) {
+		return fmt.Errorf("chat.import.reader %q is not a known reader (known: %s)", c.Import.Reader, strings.Join(ChatImportReaders, ", "))
 	}
 	if c.Resume != nil {
 		if err := checkChatArgv("chat.resume", c.Resume); err != nil {
