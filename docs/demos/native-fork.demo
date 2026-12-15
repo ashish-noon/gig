@@ -5,11 +5,10 @@ printf 'id: 11111111-2222-4333-8444-555555555555\ncwd: /old/repo\n' > "$HOME/.co
 printf '%s\n' '{"sessionId":"ca00a809-c515-436e-8e9b-6dcff500d131","projectHash":"abc"}' > "$HOME/.gemini/tmp/demo/chats/session-2026-12-15T10-00-ca00a809.jsonl"
 printf '%s\n' '#!/bin/sh' 'if [ "$1" = "fork" ]; then printf "Forked to session_999c4391-34fd-4364-9d5a-4a5fccf06d99 in 9ms\n"; exit 0; fi' 'printf "fake kimi: %s\n" "$*"' > "$(command -v kimi)" && chmod +x "$(command -v kimi)"
 printf '%s\n' '#!/bin/sh' 'if [ "$1" = "api" ] && [ "$2" = "POST" ]; then printf "{\"data\":{\"id\":\"ses_111111111111BBBBBBBBBBBBBB\"}}\n"; exit 0; fi' 'printf "fake opencode: %s\n" "$*"' > "$(command -v opencode)" && chmod +x "$(command -v opencode)"
-gig clis --json
-gig who --fork kimi:session_551c4391-34fd-4364-9d5a-4a5fccf06d4b --json
+gig who --fork kimi:session_551c4391-34fd-4364-9d5a-4a5fccf06d4b
 gig start --fork kimi:session_551c4391-34fd-4364-9d5a-4a5fccf06d4b
 gig start --fork opencode:ses_000000000000AAAAAAAAAAAAAA
 gig start --fork copilot:11111111-2222-4333-8444-555555555555
 gig start --fork gemini:ca00a809-c515-436e-8e9b-6dcff500d131
 gig start --resume gemini:ca00a809-c515-436e-8e9b-6dcff500d131
-gig who --fork agy:ec33ebf9-0cba-4100-8142-c61503f6c587 --json
+gig who --fork agy:ec33ebf9-0cba-4100-8142-c61503f6c587
