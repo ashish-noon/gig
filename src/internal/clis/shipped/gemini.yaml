@@ -21,10 +21,13 @@ screen:
   dialogs: ["Welcome back! You are currently not signed in.", "Trust this project?"]
   paste_chips: ['\[PastedText:\d+(?:chars?|lines?)(?:#\d+)?\]']  # [Pasted Text: 1433 chars]
 # Chats: unverified (gemini not installed); the locate reader follows hexokit's
-# 0.54.4 layout. hexokit knew no gemini resume/fork/start prompt.
+# 0.54.4 layout. Gemini CLI supports --resume <id> and native fork via
+# --session-file <path> (mints a new sessionId and writes a new session file).
 chat:
   id: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   locate: { reader: gemini }
+  resume: ["--resume", "{id}"]
+  fork: ["--session-file", "{path}"]
 verified: "0.65.0"
 # Events: unverified (gemini not installed). hexokit's 0.54.4 values plus the
 # Gemini CLI docs; settings.json shares the nested hooks shape.

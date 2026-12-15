@@ -5,6 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/sahil87/gig/internal/chats"
 	"github.com/sahil87/gig/internal/launch"
 )
 
@@ -25,11 +26,14 @@ For a known role, gig <role> is shorthand for gig start <role>.
 
 --resume <cli>:<id> and --fork <cli>:<id> select the CLI that wrote the chat,
 as --cli would, and append its resume or fork arguments to the start command.
+For CLIs whose native fork requires locating the session file ({path}) or a
+two-step creation (chat.fork_create: running the CLI's own fork command or
+cloning its native session store), gig validates the binary and env first,
+materializes the fork, validates the new id, and execs the CLI.
 Checks run in this order: the reference's shape (exit 2) before anything is
 read; gig's configuration (exit 1 when $HOME is unusable); the CLI and id
 guards once the definitions load (exit 2), before any chat store is touched;
-whether the CLI can resume or fork (exit 1). gig never checks that the chat
-exists.
+whether the CLI can resume or fork (exit 1).
 
 ` + lookupRoleHelp + `
 
@@ -64,13 +68,26 @@ on PATH, an unset env reference or no $HOME; 2 usage error.`,
 
 // startRole is the launch path shared by start, shorthand and the menu.
 func startRole(cmd *cobra.Command, req *lookupRequest, role string, extra []string) error {
-	out, _, err := req.resolve(cmd, role)
+	res, err := req.resolveFull(cmd, role)
 	if err != nil {
 		return err
 	}
-	l, err := launch.Prepare(out.Decision, launch.Start, extra, os.Environ())
+	// Run binary and env checks BEFORE materializing a fork so a missing binary
+	// or unset $ENV reference never creates an orphaned forked session.
+	l, err := launch.Prepare(res.outcome.Decision, launch.Start, extra, os.Environ())
 	if err != nil {
 		return err
+	}
+	if res.needsForkPrepare {
+		forkArgs, err := chats.PrepareFork(res.chatDef, res.chatID, l.Env)
+		if err != nil {
+			return err
+		}
+		argv := make([]string, 0, len(res.baseStart)+len(forkArgs)+len(extra))
+		argv = append(argv, res.baseStart...)
+		argv = append(argv, forkArgs...)
+		argv = append(argv, extra...)
+		l.Argv = argv
 	}
 	// Record the use before Exec replaces gig with the agent. This is local
 	// file work and one process start, held to at most 300 ms.

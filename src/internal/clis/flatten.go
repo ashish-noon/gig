@@ -55,7 +55,7 @@ func flatten(name string, entries map[string]*entry) (*Definition, error) {
 		return nil, errors.New("can.resume disagrees with chat (chat.resume decides it)")
 	}
 	if can.Fork != nil && *can.Fork != fork {
-		return nil, errors.New("can.fork disagrees with chat (chat.fork decides it)")
+		return nil, errors.New("can.fork disagrees with chat (chat.fork or chat.fork_create decides it)")
 	}
 	if can.Export != nil && *can.Export != export {
 		return nil, errors.New("can.export disagrees with chat (chat.export decides it)")
@@ -94,7 +94,14 @@ func finalizeChat(d *Definition) error {
 	if d.Chat == nil {
 		return nil
 	}
-	other := d.Chat.Locate != nil || d.Chat.Live != nil || d.Chat.Export != nil || d.Chat.Import != nil || d.Chat.Resume != nil || d.Chat.Fork != nil
+	if len(d.Chat.Fork) == 0 {
+		d.Chat.Fork = nil
+	}
+	if !d.Chat.ForkCreate.Configured() {
+		d.Chat.ForkCreate = nil
+	}
+	other := d.Chat.Locate != nil || d.Chat.Live != nil || d.Chat.Export != nil ||
+		d.Chat.Import != nil || d.Chat.Resume != nil || d.Chat.Fork != nil || d.Chat.ForkCreate != nil
 	if d.Chat.ID == "" {
 		if other {
 			return errors.New("chat.id is required when any other chat key is set")
@@ -107,7 +114,21 @@ func finalizeChat(d *Definition) error {
 		return fmt.Errorf("chat.id: %v", err)
 	}
 	d.chatIDRe = re
-	return checkChatShape(d.Chat)
+	if err := checkChatShape(d.Chat); err != nil {
+		return err
+	}
+	if len(d.Chat.Fork) > 0 && HasPlaceholder(d.Chat.Fork, PlaceholderPath) && d.Chat.Locate == nil {
+		return errors.New("chat.fork with {path} requires chat.locate")
+	}
+	if d.Chat.ForkCreate != nil {
+		if len(d.Chat.Resume) == 0 {
+			return errors.New("chat.fork_create requires chat.resume")
+		}
+		if d.Chat.ForkCreate.Reader != "" && d.Chat.Locate == nil {
+			return errors.New("chat.fork_create.reader requires chat.locate")
+		}
+	}
+	return nil
 }
 
 // chatCapabilities reports whether resume, fork, export and import are set
@@ -116,7 +137,7 @@ func chatCapabilities(c *Chat) (resume, fork, export, imp bool) {
 	if c == nil {
 		return false, false, false, false
 	}
-	return len(c.Resume) > 0, len(c.Fork) > 0, c.Export != nil && c.Export.Reader != "", c.Import != nil && c.Import.Reader != ""
+	return len(c.Resume) > 0, len(c.Fork) > 0 || c.ForkCreate.Configured(), c.Export != nil && c.Export.Reader != "", c.Import != nil && c.Import.Reader != ""
 }
 
 func deref(p *bool, def bool) bool {
@@ -218,6 +239,12 @@ func overlay(d *Definition, can *rawCan, r raw) {
 		}
 		if r.Chat.Fork != nil {
 			d.Chat.Fork = r.Chat.Fork
+		}
+		if r.Chat.ForkCreate != nil {
+			d.Chat.ForkCreate = nil
+			if r.Chat.ForkCreate.Configured() {
+				d.Chat.ForkCreate = r.Chat.ForkCreate
+			}
 		}
 	}
 	overlayEvents(d, r.Events)

@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-const copilotID = "11111111-2222-4333-8444-555555555555"
-
 func TestWho_NativeForkIsPureForAllForkableCLIs(t *testing.T) {
 	cases := []struct {
 		cli      string

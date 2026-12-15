@@ -32,10 +32,10 @@ Behavior changes SHALL be developed test-first: the failing tests that state the
 ### X. Chats Are Located, Never Read Out Passively
 `gig` MAY locate an agent CLI's conversations (chats) and MUST NOT print, copy or cache their content on passive inspection commands (`gig chat path`, `gig chat ls`, `gig chat stats`). A passive reader may read as much of a chat file as it needs to confirm an id, the directory the chat belongs to, and the latest turn's token, model and timing statistics (`gig chat stats`). One passive exception: where a CLI keeps chats in a store with no per-chat file, `gig` MAY have that CLI's own sanitizing export write the chat into a private file under gig's state home and return its path; a later export removes such files once they are past an hour.
 
-Explicit portability commands (`gig chat export`, `gig chat export render`, `gig chat import`) MAY read a chat file, normalize it into a canonical transcript, copy native session files, render Markdown output, and store private (`0700`/`0600`) snapshot bundles under gig's state home (`<state>/gig/exports/`), or write a caller-requested archive or rendered output file. Conversation text MUST still never appear in logs, error messages, diagnostics, or telemetry (Principle VII). Rationale: transcripts hold secrets (Principle VII), passive inspection only needs paths and numeric stats, and explicit user-invoked export/import handles transcripts privately and deterministically.
+Explicit portability and native-fork commands (`gig chat export`, `gig chat export render`, `gig chat import`, and `gig start --fork` when cloning a native session for a CLI with `chat.fork_create.reader`) MAY read a chat file, normalize it into a canonical transcript, copy native session files, render Markdown output, and store private (`0700`/`0600`) snapshot bundles under gig's state home (`<state>/gig/exports/`), or write a caller-requested archive or rendered output file. Conversation text MUST still never appear in logs, error messages, diagnostics, or telemetry (Principle VII). Rationale: transcripts hold secrets (Principle VII), passive inspection only needs paths and numeric stats, and explicit user-invoked export/import/fork handles transcripts privately and deterministically.
 
 ### XI. Other Tools' Config Is Written Only Through `gig events`
-`gig` writes into an agent CLI's own configuration only through `gig events install`. Every entry it writes is marked with the installing tool's name, leaves other tools' and the person's entries untouched, and is removed by `gig events rm`. `gig` recognizes its entries only by the mark inside each entry's own content — never by a comment, a position or a surrounding block — because an agent CLI may rewrite its config and drop comments. One explicit exception for agent CLI session stores: `gig chat import` MAY create a **new** session file (with a freshly minted session ID, written atomically, never overwriting an existing session or modifying CLI configuration) in a target CLI's native session store. No other command writes outside gig's own config and state homes, except the toolkit's telemetry files (§ Usage Telemetry). Rationale: an agent's config belongs to the person and to several tools at once.
+`gig` writes into an agent CLI's own configuration only through `gig events install`. Every entry it writes is marked with the installing tool's name, leaves other tools' and the person's entries untouched, and is removed by `gig events rm`. `gig` recognizes its entries only by the mark inside each entry's own content — never by a comment, a position or a surrounding block — because an agent CLI may rewrite its config and drop comments. One explicit exception for agent CLI session stores: `gig chat import` and `gig start --fork` (for CLIs with `chat.fork_create.reader`) MAY create a **new** session file (with a freshly minted session ID, written atomically, never overwriting an existing session or modifying CLI configuration) in a target CLI's native session store. No other command writes outside gig's own config and state homes, except the toolkit's telemetry files (§ Usage Telemetry). Rationale: an agent's config belongs to the person and to several tools at once.
 
 ## Additional Constraints
 
@@ -71,7 +71,7 @@ The telemetry files (`~/.config/shll/telemetry.json` and `$XDG_STATE_HOME/shll/t
 
 ## Governance
 
-**Version**: 1.9.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-15
+**Version**: 1.10.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-15
 
 <!-- 2026-12-05 (261205-ekv0): Trimmed Additional Constraints § PR Evidence to the rules
      specific to gig. The toolkit's `pr-evidence` standard (shll PR #126) now owns the
@@ -119,3 +119,8 @@ The telemetry files (`~/.config/shll/telemetry.json` and `$XDG_STATE_HOME/shll/t
      `gig events` while permitting `gig chat import` to atomically create a new session
      file (fresh ID, never overwriting or changing CLI config) in a target CLI's session
      store. Minor version bump from 1.8.0 to 1.9.0. -->
+
+<!-- 2026-12-15: Extended Principles X and XI's native-session-store exception to include
+     explicit `gig start --fork` when cloning a native session for a CLI declaring
+     `chat.fork_create.reader` (e.g. copilot), using the same fresh-UUID atomic non-overwriting
+     guarantees as `gig chat import`. Minor version bump from 1.9.0 to 1.10.0. -->

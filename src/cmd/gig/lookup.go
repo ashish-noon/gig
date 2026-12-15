@@ -107,25 +107,28 @@ func (r *lookupRequest) chatFlag(cmd *cobra.Command) (ref, cli, id string, fork,
 	return ref, cli, id, forkSet, true, nil
 }
 
-// resumeArgs returns the substituted resume or fork arguments. The CLI's own
-// id grammar (and the reader's, when it has one) must already pass; a CLI
-// without the capability is an operational error naming it.
-func resumeArgs(def *clis.Definition, id string, fork bool) ([]string, error) {
-	verb := "resume"
-	var argv []string
-	if def.Chat != nil {
-		argv = def.Chat.Resume
-		if fork {
-			argv = def.Chat.Fork
+// resumeArgs returns the resume or fork arguments for resolution (`gig who` and
+// `gig start` preflight). Direct {id} argv is substituted immediately; {path}
+// forks and two-step fork_create definitions return their template arguments
+// without touching chat stores or running external commands (Constitution III)
+// and report needsPrepare=true so `gig start` materializes them at launch time.
+func resumeArgs(def *clis.Definition, id string, fork bool) ([]string, bool, error) {
+	if !fork {
+		if def.Chat == nil || len(def.Chat.Resume) == 0 {
+			return nil, false, fmt.Errorf("%s cannot resume a chat (no chat.resume in its definition)", def.Name)
 		}
+		return clis.ChatArgv(def.Chat.Resume, id), false, nil
 	}
-	if fork {
-		verb = "fork"
+	if def.Chat != nil && len(def.Chat.Fork) > 0 {
+		if clis.HasPlaceholder(def.Chat.Fork, clis.PlaceholderPath) {
+			return slices.Clone(def.Chat.Fork), true, nil
+		}
+		return clis.ChatArgv(def.Chat.Fork, id), false, nil
 	}
-	if len(argv) == 0 {
-		return nil, fmt.Errorf("%s cannot %s a chat (no chat.%s in its definition)", def.Name, verb, verb)
+	if def.Chat != nil && def.Chat.ForkCreate.Configured() && len(def.Chat.Resume) > 0 {
+		return slices.Clone(def.Chat.Resume), true, nil
 	}
-	return clis.ChatArgv(argv, id), nil
+	return nil, false, fmt.Errorf("%s cannot fork a chat (no chat.fork or chat.fork_create in its definition)", def.Name)
 }
 
 // normalizeEmptyShortValues expands -x= to --name= for a value-taking flag.
@@ -328,70 +331,104 @@ func (l *loadedLookup) resolve(role string, flags resolve.Flags) (*resolve.Outco
 	return resolve.Resolve(role, flags, l.defs, l.presets, l.cwd, l.deps)
 }
 
+// resolvedLaunch carries the lookup outcome plus any deferred fork-materialization
+// metadata needed only by `gig start` (never executed during `gig who`).
+type resolvedLaunch struct {
+	outcome          *resolve.Outcome
+	warnings         []string
+	chatDef          *clis.Definition
+	chatID           string
+	baseStart        []string
+	needsForkPrepare bool
+}
+
 // resolve runs the lookup for role. Warnings (skipped files, unknown role,
 // ignored flags) go to stderr, also when the lookup fails, since they may say
 // why; they are returned too, for output that carries them.
 func (r *lookupRequest) resolve(cmd *cobra.Command, role string) (*resolve.Outcome, []string, error) {
+	res, err := r.resolveFull(cmd, role)
+	if err != nil {
+		return nil, nil, err
+	}
+	return res.outcome, res.warnings, nil
+}
+
+func (r *lookupRequest) resolveFull(cmd *cobra.Command, role string) (*resolvedLaunch, error) {
 	// Malformed chat flags are decided before any configuration is read, so a
 	// missing $HOME cannot mask a usage error.
 	chatRef, chatCLI, chatID, chatFork, chatSet, err := r.chatFlag(cmd)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	lookup, err := loadLookup()
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if !lookup.roles.Known(role) {
 		// A root shorthand alias is refused with the role it expands to,
 		// before the near-miss list and before any preset or hook runs.
 		if target, ok := aliasSet(lookup.root, lookup.roles, reservedCommandNames(cmd.Root())).Lookup(role); ok {
 			printWarnings(cmd, lookup.loadingWarnings)
-			return nil, nil, envelope.Usage("unknown role %q; did you mean %q? (%q is a gig shorthand)", role, target, role)
+			return nil, envelope.Usage("unknown role %q; did you mean %q? (%q is a gig shorthand)", role, target, role)
 		}
 		if name, ok := suggest.Nearest(role, roleSuggestionCandidates(lookup.roles)); ok {
 			printWarnings(cmd, lookup.loadingWarnings)
-			return nil, nil, envelope.Usage("unknown role %q%s", role, suggest.Clause(name))
+			return nil, envelope.Usage("unknown role %q%s", role, suggest.Clause(name))
 		}
 	}
-	var chatArgs []string
+	var (
+		chatArgs         []string
+		chatDef          *clis.Definition
+		needsForkPrepare bool
+	)
 	if chatSet {
 		def, err := lookupCLI(lookup.defs, chatCLI)
 		if err != nil {
 			printWarnings(cmd, lookup.loadingWarnings)
-			return nil, nil, err
+			return nil, err
 		}
 		if err := chats.CheckLocatorID(def, chatID); err != nil {
 			printWarnings(cmd, lookup.loadingWarnings)
-			return nil, nil, err
+			return nil, err
 		}
-		args, err := resumeArgs(def, chatID, chatFork)
+		args, needsPrepare, err := resumeArgs(def, chatID, chatFork)
 		if err != nil {
 			printWarnings(cmd, lookup.loadingWarnings)
-			return nil, nil, err
+			return nil, err
 		}
 		r.flags.CLI = chatCLI
 		chatArgs = args
+		chatDef = def
+		needsForkPrepare = needsPrepare
 	}
 	out, err := lookup.resolve(role, r.flags)
 	if err != nil {
 		printWarnings(cmd, lookup.loadingWarnings)
-		return nil, nil, err
+		return nil, err
 	}
+	var baseStart []string
 	if chatRef != "" {
 		// Resume or fork arguments never supply the executable: a start
 		// command emptied by placeholder substitution fails here, before
 		// anything is appended.
 		if len(out.Decision.Command.Start) == 0 {
 			printWarnings(cmd, append(append([]string{}, lookup.loadingWarnings...), out.Warnings...))
-			return nil, nil, fmt.Errorf("CLI %q has an empty command", out.Decision.CLI)
+			return nil, fmt.Errorf("CLI %q has an empty command", out.Decision.CLI)
 		}
+		baseStart = slices.Clone(out.Decision.Command.Start)
 		out.Decision.Chat = chatRef
-		out.Decision.Command.Start = append(append([]string{}, out.Decision.Command.Start...), chatArgs...)
+		out.Decision.Command.Start = append(append([]string{}, baseStart...), chatArgs...)
 	}
 	warnings := append(lookup.loadingWarnings, out.Warnings...)
 	printWarnings(cmd, warnings)
-	return out, warnings, nil
+	return &resolvedLaunch{
+		outcome:          out,
+		warnings:         warnings,
+		chatDef:          chatDef,
+		chatID:           chatID,
+		baseStart:        baseStart,
+		needsForkPrepare: needsForkPrepare,
+	}, nil
 }
 
 // roleSuggestionCandidates gives shipped roles priority on a tie and sorts

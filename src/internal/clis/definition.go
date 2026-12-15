@@ -47,21 +47,38 @@ type ChatLocate struct {
 	Export []string `yaml:"export,omitempty" json:"export,omitempty"`
 }
 
-// ChatReader names one built-in reader (used by chat.live).
+// ChatReader names one built-in reader (used by chat.live, chat.export, chat.import).
 type ChatReader struct {
 	Reader string `yaml:"reader" json:"reader"`
+}
+
+// ChatForkCreate says how gig creates a forked session before launching the
+// CLI with chat.resume: either a built-in native store cloner (Reader) or a
+// pre-launch command (Argv) whose stdout yields the new chat id via IDPattern
+// (RE2 capture group 1) or IDJSON (dotted JSON path).
+type ChatForkCreate struct {
+	Reader    string   `yaml:"reader,omitempty" json:"reader,omitempty"`
+	Argv      []string `yaml:"argv,omitempty" json:"argv,omitempty"`
+	IDPattern string   `yaml:"id_pattern,omitempty" json:"id_pattern,omitempty"`
+	IDJSON    string   `yaml:"id_json,omitempty" json:"id_json,omitempty"`
+}
+
+// Configured reports whether f specifies any fork_create fields.
+func (f *ChatForkCreate) Configured() bool {
+	return f != nil && (f.Reader != "" || f.Argv != nil || f.IDPattern != "" || f.IDJSON != "")
 }
 
 // Chat is a CLI's chat facts: the id grammar and how to locate, list, export,
 // import, resume and fork a chat.
 type Chat struct {
-	ID     string      `yaml:"id,omitempty" json:"id,omitempty"`
-	Locate *ChatLocate `yaml:"locate,omitempty" json:"locate,omitempty"`
-	Live   *ChatReader `yaml:"live,omitempty" json:"live,omitempty"`
-	Export *ChatReader `yaml:"export,omitempty" json:"export,omitempty"`
-	Import *ChatReader `yaml:"import,omitempty" json:"import,omitempty"`
-	Resume []string    `yaml:"resume,omitempty" json:"resume,omitempty"`
-	Fork   []string    `yaml:"fork,omitempty" json:"fork,omitempty"`
+	ID         string          `yaml:"id,omitempty" json:"id,omitempty"`
+	Locate     *ChatLocate     `yaml:"locate,omitempty" json:"locate,omitempty"`
+	Live       *ChatReader     `yaml:"live,omitempty" json:"live,omitempty"`
+	Export     *ChatReader     `yaml:"export,omitempty" json:"export,omitempty"`
+	Import     *ChatReader     `yaml:"import,omitempty" json:"import,omitempty"`
+	Resume     []string        `yaml:"resume,omitempty" json:"resume,omitempty"`
+	Fork       []string        `yaml:"fork,omitempty" json:"fork,omitempty"`
+	ForkCreate *ChatForkCreate `yaml:"fork_create,omitempty" json:"fork_create,omitempty"`
 }
 
 // Discover says how a CLI's models are discovered: by one of the built-in

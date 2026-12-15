@@ -1,6 +1,6 @@
 # Flags from fab 2.31.1 defaults.yaml (clis.kimi), re-checked against kimi 2.9.0.
 # This definition ships no model, so kimi uses the user's default_model.
-# Chats: kimi 2.9.0 (--session); kimi fork takes no start options, so no chat.fork.
+# Chats: kimi 2.9.0 (--session); native fork runs `kimi fork <id>` then resumes the new id.
 description: "Kimi CLI; uses your default_model unless a preset names a model"
 start: [kimi, --auto, -m, "{model}"]
 run: [kimi, -m, "{model}"]
@@ -26,6 +26,9 @@ chat:
   locate: { reader: kimi }
   export: { reader: kimi }
   resume: ["--session", "{id}"]
+  fork_create:
+    argv: [kimi, fork, "{id}"]
+    id_pattern: 'Forked to (session_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'
 verified: "2.9.0"
 # Events: kimi 2.9.0 [[hooks]] tables in config.toml. Only event/matcher/command
 # are emitted (an unknown key makes the whole config invalid). SessionStart

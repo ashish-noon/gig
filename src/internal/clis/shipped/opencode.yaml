@@ -1,5 +1,6 @@
 # Flags checked against OpenCode 2.4.4 (`opencode --help`, `opencode run --help`).
 # Chats: opencode 2.4.4 `session export --sanitize` (no per-chat file); --session resumes, --prompt starts.
+# Native fork calls `opencode api POST /api/session/{id}/fork --data {}` and resumes the returned session id.
 # Both `opencode` and `opencode run` take -m provider/model, and effort is the
 # model's #variant; the prompt is a positional argument.
 # comm observed: opencode.
@@ -28,6 +29,9 @@ chat:
   locate: { export: [opencode, session, export, --sanitize, --, "{id}"] }
   export: { reader: opencode }
   resume: ["--session", "{id}"]
+  fork_create:
+    argv: [opencode, api, POST, "/api/session/{id}/fork", --data, "{}"]
+    id_json: "data.id"
 start_prompt: "flag:--prompt"
 verified: "2.4.4"
 # Events: OpenCode 2.4.4 has no declarative command hooks; gig writes a plugin

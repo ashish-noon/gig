@@ -1,6 +1,7 @@
 # Flags checked against GitHub Copilot CLI 1.0.121 (`copilot --help`):
 # Chats: copilot 1.0.121 (`--resume=<session-id>`, `--interactive <prompt>`); one directory per session
 # at ${COPILOT_HOME:-~/.copilot}/session-state/<uuid>/ holding events.jsonl and workspace.yaml (cwd).
+# Native fork clones the session directory with a fresh UUIDv4 + current cwd and resumes it.
 # --yolo enables all permissions, -s prints only the agent response, -p runs
 # non-interactively and --reasoning-effort lists none..max. comm observed: copilot.
 description: "GitHub Copilot CLI; uses its default model unless a preset names one"
@@ -29,6 +30,7 @@ chat:
   export: { reader: copilot }
   import: { reader: copilot }
   resume: ["--resume={id}"]
+  fork_create: { reader: copilot }
 start_prompt: "flag:--interactive"
 verified: "1.0.121"
 # Events: Copilot CLI 1.0.121 loads any *.json under $COPILOT_HOME/hooks/; gig

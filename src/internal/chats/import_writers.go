@@ -18,6 +18,7 @@ import (
 
 type sessionWriter interface {
 	WriteNative(b Bundle, newID, targetCwd string, now time.Time) (string, error)
+	CloneNativeFile(srcPath, newID, targetCwd string, now time.Time) (string, error)
 	WriteCanonical(b Bundle, newID, targetCwd string, now time.Time) (string, error)
 }
 
@@ -190,8 +191,12 @@ func formatCanonicalTurnParts(parts []Part) string {
 
 type claudeWriter struct{}
 
-func (claudeWriter) WriteNative(b Bundle, newID, targetCwd string, _ time.Time) (string, error) {
-	raw, err := readRegularBounded(filepath.Join(b.NativeDir, "session.jsonl"), MaxTranscriptBytes)
+func (w claudeWriter) WriteNative(b Bundle, newID, targetCwd string, now time.Time) (string, error) {
+	return w.CloneNativeFile(filepath.Join(b.NativeDir, "session.jsonl"), newID, targetCwd, now)
+}
+
+func (claudeWriter) CloneNativeFile(srcPath, newID, targetCwd string, _ time.Time) (string, error) {
+	raw, err := readRegularBounded(srcPath, MaxTranscriptBytes)
 	if err != nil {
 		return "", err
 	}
@@ -282,8 +287,12 @@ func codexSessionPath(newID string, now time.Time) string {
 	)
 }
 
-func (codexWriter) WriteNative(b Bundle, newID, targetCwd string, now time.Time) (string, error) {
-	raw, err := readRegularBounded(filepath.Join(b.NativeDir, "session.jsonl"), MaxTranscriptBytes)
+func (w codexWriter) WriteNative(b Bundle, newID, targetCwd string, now time.Time) (string, error) {
+	return w.CloneNativeFile(filepath.Join(b.NativeDir, "session.jsonl"), newID, targetCwd, now)
+}
+
+func (codexWriter) CloneNativeFile(srcPath, newID, targetCwd string, now time.Time) (string, error) {
+	raw, err := readRegularBounded(srcPath, MaxTranscriptBytes)
 	if err != nil {
 		return "", err
 	}
@@ -389,8 +398,12 @@ func piSessionPath(newID, targetCwd string, now time.Time) string {
 	return filepath.Join(readerRoot(clis.ChatReaderPi), piSlug(targetCwd), stamp+"_"+newID+".jsonl")
 }
 
-func (piWriter) WriteNative(b Bundle, newID, targetCwd string, now time.Time) (string, error) {
-	raw, err := readRegularBounded(filepath.Join(b.NativeDir, "session.jsonl"), MaxTranscriptBytes)
+func (w piWriter) WriteNative(b Bundle, newID, targetCwd string, now time.Time) (string, error) {
+	return w.CloneNativeFile(filepath.Join(b.NativeDir, "session.jsonl"), newID, targetCwd, now)
+}
+
+func (piWriter) CloneNativeFile(srcPath, newID, targetCwd string, now time.Time) (string, error) {
+	raw, err := readRegularBounded(srcPath, MaxTranscriptBytes)
 	if err != nil {
 		return "", err
 	}
@@ -470,8 +483,12 @@ func copilotSessionDir(newID string) string {
 	return filepath.Join(copilotSessionsDir(readerRoot(clis.ChatReaderCopilot)), newID)
 }
 
-func (copilotWriter) WriteNative(b Bundle, newID, targetCwd string, now time.Time) (string, error) {
-	raw, err := readRegularBounded(filepath.Join(b.NativeDir, "events.jsonl"), MaxTranscriptBytes)
+func (w copilotWriter) WriteNative(b Bundle, newID, targetCwd string, now time.Time) (string, error) {
+	return w.CloneNativeFile(filepath.Join(b.NativeDir, "events.jsonl"), newID, targetCwd, now)
+}
+
+func (copilotWriter) CloneNativeFile(srcPath, newID, targetCwd string, now time.Time) (string, error) {
+	raw, err := readRegularBounded(srcPath, MaxTranscriptBytes)
 	if err != nil {
 		return "", err
 	}

@@ -62,13 +62,14 @@ type rawEventPayload struct {
 
 // rawChat keeps every chat sub-key apart so `extends` can merge per key.
 type rawChat struct {
-	ID     string      `yaml:"id"`
-	Locate *ChatLocate `yaml:"locate"`
-	Live   *ChatReader `yaml:"live"`
-	Export *ChatReader `yaml:"export"`
-	Import *ChatReader `yaml:"import"`
-	Resume []string    `yaml:"resume"`
-	Fork   []string    `yaml:"fork"`
+	ID         string          `yaml:"id"`
+	Locate     *ChatLocate     `yaml:"locate"`
+	Live       *ChatReader     `yaml:"live"`
+	Export     *ChatReader     `yaml:"export"`
+	Import     *ChatReader     `yaml:"import"`
+	Resume     []string        `yaml:"resume"`
+	Fork       []string        `yaml:"fork"`
+	ForkCreate *ChatForkCreate `yaml:"fork_create"`
 }
 
 // chat converts the raw chat into the merged definition's Chat.
@@ -76,7 +77,10 @@ func (c *rawChat) chat() *Chat {
 	if c == nil {
 		return nil
 	}
-	return &Chat{ID: c.ID, Locate: c.Locate, Live: c.Live, Export: c.Export, Import: c.Import, Resume: c.Resume, Fork: c.Fork}
+	return &Chat{
+		ID: c.ID, Locate: c.Locate, Live: c.Live, Export: c.Export,
+		Import: c.Import, Resume: c.Resume, Fork: c.Fork, ForkCreate: c.ForkCreate,
+	}
 }
 
 // rawProcess keeps "host absent" apart from "host is an empty string", so a
@@ -99,13 +103,14 @@ type rawCan struct {
 	Native *bool    `yaml:"native"`
 }
 
-// The placeholders a `start` or `run` argument may carry.
+// The placeholders a `start`, `run`, or `chat.*` argument may carry.
 const (
 	PlaceholderModel  = "{model}"
 	PlaceholderEffort = "{effort}"
 	PlaceholderDir    = "{dir}"
 	PlaceholderRole   = "{role}"
 	PlaceholderID     = "{id}"
+	PlaceholderPath   = "{path}"
 )
 
 var (
@@ -447,12 +452,106 @@ func checkChatShape(c *Chat) error {
 			return err
 		}
 	}
-	if c.Fork != nil {
-		if err := checkChatArgv("chat.fork", c.Fork); err != nil {
+	if len(c.Fork) > 0 {
+		if err := checkForkArgv("chat.fork", c.Fork); err != nil {
 			return err
 		}
 	}
+	if c.ForkCreate.Configured() {
+		if err := checkForkCreate(c.ForkCreate); err != nil {
+			return err
+		}
+	}
+	if len(c.Fork) > 0 && c.ForkCreate.Configured() {
+		return errors.New("chat must not set both fork and fork_create")
+	}
 	return nil
+}
+
+// checkForkArgv validates chat.fork: a command containing either {id} or {path}
+// (not both) and no other placeholder.
+func checkForkArgv(field string, argv []string) error {
+	if len(argv) == 0 || argv[0] == "" {
+		return fmt.Errorf("%s must be a command: a non-empty list whose first element is not empty", field)
+	}
+	hasID, hasPath := false, false
+	for _, a := range argv {
+		for _, p := range placeholderRE.FindAllString(a, -1) {
+			switch p {
+			case PlaceholderID:
+				hasID = true
+			case PlaceholderPath:
+				hasPath = true
+			default:
+				return fmt.Errorf("%s: %s is not allowed (only {id} or {path})", field, p)
+			}
+		}
+	}
+	if hasID && hasPath {
+		return fmt.Errorf("%s must use {id} or {path}, not both", field)
+	}
+	if !hasID && !hasPath {
+		return fmt.Errorf("%s must contain {id} or {path}", field)
+	}
+	return nil
+}
+
+// checkForkCreate validates chat.fork_create: either a built-in native store
+// cloner (reader) or a pre-launch command (argv + exactly one of id_pattern or
+// id_json).
+func checkForkCreate(f *ChatForkCreate) error {
+	hasReader := f.Reader != ""
+	hasArgv := f.Argv != nil
+	if hasReader && hasArgv {
+		return errors.New("chat.fork_create must set reader or argv, not both")
+	}
+	if !hasReader && !hasArgv {
+		return errors.New("chat.fork_create must set reader or argv")
+	}
+	if hasReader {
+		if !slices.Contains(ChatImportReaders, f.Reader) {
+			return fmt.Errorf("chat.fork_create.reader %q is not a known reader (known: %s)", f.Reader, strings.Join(ChatImportReaders, ", "))
+		}
+		if f.IDPattern != "" || f.IDJSON != "" {
+			return errors.New("chat.fork_create with reader must not set id_pattern or id_json")
+		}
+		return nil
+	}
+	if err := checkForkCreateArgv("chat.fork_create.argv", f.Argv); err != nil {
+		return err
+	}
+	hasPat, hasJSON := f.IDPattern != "", f.IDJSON != ""
+	if hasPat && hasJSON {
+		return errors.New("chat.fork_create must set id_pattern or id_json, not both")
+	}
+	if !hasPat && !hasJSON {
+		return errors.New("chat.fork_create with argv must set id_pattern or id_json")
+	}
+	if hasPat {
+		re, err := regexp.Compile(f.IDPattern)
+		if err != nil {
+			return fmt.Errorf("chat.fork_create.id_pattern: %v", err)
+		}
+		if re.NumSubexp() < 1 {
+			return errors.New("chat.fork_create.id_pattern must contain at least one capture group")
+		}
+	}
+	if hasJSON && !validJSONPath(f.IDJSON) {
+		return fmt.Errorf("chat.fork_create.id_json %q must be a dot-separated field path", f.IDJSON)
+	}
+	return nil
+}
+
+func validJSONPath(path string) bool {
+	if path == "" {
+		return false
+	}
+	for _, seg := range strings.Split(path, ".") {
+		if seg == "" || strings.IndexFunc(seg, unicode.IsSpace) >= 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // compileChatID compiles a chat-id grammar into a full-string match. The
@@ -471,11 +570,25 @@ func compileChatID(pattern string) (*regexp.Regexp, error) {
 // checkChatArgv validates a chat argv: a command that contains {id} and no
 // other placeholder.
 func checkChatArgv(field string, argv []string) error {
+	return checkIDArgv(field, argv, false)
+}
+
+// checkForkCreateArgv validates chat.fork_create.argv: like checkChatArgv, and
+// also permits a standalone "{}" literal argument (empty JSON request body,
+// e.g. `opencode api ... --data {}`).
+func checkForkCreateArgv(field string, argv []string) error {
+	return checkIDArgv(field, argv, true)
+}
+
+func checkIDArgv(field string, argv []string, allowEmptyJSON bool) error {
 	if len(argv) == 0 || argv[0] == "" {
 		return fmt.Errorf("%s must be a command: a non-empty list whose first element is not empty", field)
 	}
 	found := false
 	for _, a := range argv {
+		if allowEmptyJSON && a == "{}" {
+			continue
+		}
 		for _, p := range placeholderRE.FindAllString(a, -1) {
 			if p != PlaceholderID {
 				return fmt.Errorf("%s: %s is not allowed (only {id})", field, p)

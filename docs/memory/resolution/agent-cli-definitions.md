@@ -30,7 +30,7 @@ A definition SHALL be a YAML file whose keys are `description`, `start`, `run`, 
 | `process` | The process the CLI runs as: `{binary, comm?, host?, version?}`. Optional |
 | `skills` | Where the CLI loads skills from: `{dirs?, project?}`. Optional |
 | `screen` | Screen patterns: `{composer?, layouts?, dialogs?, walls?, paste_chips?, image_chips?, popups?}`. Optional |
-| `chat` | Chat facts: `{id, locate, live?, export?, import?, resume?, fork?}`. Optional |
+| `chat` | Chat facts: `{id, locate, live?, export?, import?, resume?, fork?, fork_create?}`. Optional |
 | `start_prompt` | How a start command takes an opening prompt: `argument` or `flag:<name>`. Optional |
 | `events` | Lifecycle-event facts: `{installer, path, moments, payload?, reply?, note?}`. Optional |
 | `verified` | The CLI version these facts were last checked against. Optional |
@@ -45,7 +45,7 @@ After flattening, a definition with no `orchestrator` entry supplies its `sessio
 - **THEN** `x` is skipped with a warning naming the file and the `prompt` problem
 
 ### Requirement: Placeholders
-`start` and `run` MAY contain only `{model}`, `{effort}`, `{dir}` and `{role}`. Any other `{…}` token is a validation error naming the token. `{dir}` is the basename of the directory gig was called from; `{role}` is the resolved role name; `{model}` and `{effort}` are the resolved values. `{id}` is a known placeholder only inside `chat.locate.export`, `chat.resume` and `chat.fork`, where it is required and the only one allowed; it is unknown in `start` and `run`, and `{model}`, `{effort}`, `{dir}` and `{role}` are unknown inside a chat argv.
+`start` and `run` MAY contain only `{model}`, `{effort}`, `{dir}` and `{role}`. Any other `{…}` token is a validation error naming the token. `{dir}` is the basename of the directory gig was called from; `{role}` is the resolved role name; `{model}` and `{effort}` are the resolved values. `{id}` is a known placeholder only inside `chat.locate.export`, `chat.resume`, `chat.fork`, and `chat.fork_create.argv`, where it is required (except `chat.fork` may use `{path}` instead of `{id}`) and no `{model}`/`{effort}`/`{dir}`/`{role}` placeholder is allowed. `chat.fork_create.argv` also permits a standalone `"{}"` literal JSON object argument.
 
 ### Requirement: Empty-placeholder drop
 After substitution, an argument containing a placeholder whose value is empty SHALL be dropped. When the argument immediately before it starts with `-` and contains no placeholder of its own, that flag is dropped too.
@@ -142,13 +142,14 @@ The chip patterns are matched against the capture with all whitespace removed. `
 | `export` | `{reader: <name>}`; known: `agy`, `claude`, `codex`, `copilot`, `kimi`, `opencode`, `pi` |
 | `import` | `{reader: <name>}`; known: `claude`, `codex`, `copilot`, `pi` |
 | `resume` | argv appended to the start command to resume a chat; must contain `{id}` |
-| `fork` | argv appended to the start command to fork a chat; must contain `{id}` |
+| `fork` | argv appended to the start command to fork a chat; must contain `{id}` or `{path}` (requiring `chat.locate`) |
+| `fork_create` | two-step native fork before launching with `chat.resume`: either `{reader: <import reader>}` (native store clone, requiring `chat.locate` + `chat.resume`) or `{argv: [...], id_pattern\|id_json}` (CLI fork command returning the new id, requiring `chat.resume`). Mutually exclusive with `chat.fork` |
 
-`chat.id` is compiled as a full-string match: gig wraps the pattern in `^(?:…)$`, so an alternation anchored at one end cannot admit a partial id. `chat.locate` sets exactly one of a known reader or a non-empty `export` argv. `chat.resume`, `chat.fork` and `chat.locate.export` are commands (a non-empty list with a non-empty first element) that contain `{id}` and no other placeholder. An unknown reader name is a validation error naming the valid readers. An unknown key under `chat` is a validation error (strict decode). An empty `chat` (no keys at all) is dropped.
+`chat.id` is compiled as a full-string match: gig wraps the pattern in `^(?:…)$`, so an alternation anchored at one end cannot admit a partial id. `chat.locate` sets exactly one of a known reader or a non-empty `export` argv. `chat.resume`, `chat.locate.export`, and `chat.fork_create.argv` are commands containing `{id}` (`chat.fork_create.argv` also allows standalone `"{}"`); `chat.fork` contains `{id}` or `{path}`. An unknown reader name is a validation error naming the valid readers. An unknown key under `chat` is a validation error (strict decode). An empty `chat` (no keys at all) is dropped.
 
 `start_prompt` is `argument` or `flag:<name>` (the `prompt` grammar without `stdin`); unset means the start command takes no opening prompt.
 
-`can.resume`, `can.fork`, `can.export` and `can.import` are derived: true exactly when the flattened `chat.resume`, `chat.fork`, `chat.export` / `chat.import` is set. A file MAY still write those `can.*` booleans, but a value that disagrees with the derived one makes the definition invalid, skipped with a warning naming the key.
+`can.resume`, `can.fork`, `can.export` and `can.import` are derived: true exactly when the flattened `chat.resume`, `chat.fork` or `chat.fork_create`, `chat.export` / `chat.import` is set. A file MAY still write those `can.*` booleans, but a value that disagrees with the derived one makes the definition invalid, skipped with a warning naming the key.
 
 #### Scenario: Resume without an id grammar
 - **GIVEN** a user file `clis/x.yaml` with `chat: { resume: ["--resume", "{id}"] }` and no `chat.id`
@@ -255,7 +256,7 @@ gig SHALL ship `agy`, `claude`, `codex`, `copilot`, `gemini`, `kimi`, `opencode`
 - copilot `start` is `copilot --yolo --model {model} --reasoning-effort {effort}`; `run` adds `-s` after `--yolo`.
 - opencode `start` is `opencode --auto -m {model}` and `run` is `opencode run --auto -m {model}`. Both take `-m` for the model, effort is the model's `#variant`, and the prompt for `run` is a positional argument. It ships no model for any role, so `-m` drops when no model is set and opencode uses its own default.
 - pi `start` is `pi --model {model} --thinking {effort}` and `run` is `pi -p --model {model} --thinking {effort}`, with the prompt on stdin for `run` and a positional argument for `start`. `can.effort` is pi's seven thinking levels `off, minimal, low, medium, high, xhigh, max`. It ships no model and no effort for any role, so both placeholders drop with their flag and pi uses its own defaults (`settings.json` `defaultProvider`/`defaultModel`/`defaultThinkingLevel`) unless a preset names them. `skill_prefix` is `/skill:`, a multi-character string the field accepts as written.
-- `can.resume`, `can.fork`, `can.export` and `can.import` follow each CLI's `chat.*` keys: claude, codex, agy, kimi, opencode, copilot and pi can resume; claude, codex and pi can fork; all seven non-gemini CLIs set `chat.export` (`can.export: true`); `claude`, `codex`, `pi` and `copilot` set `chat.import` (`can.import: true`); `gemini` sets neither. Except for claude, `native` is `false` for all eight.
+- `can.resume`, `can.fork`, `can.export` and `can.import` follow each CLI's `chat.*` keys: all eight shipped CLIs can resume; `claude`, `codex`, `pi`, `gemini`, `kimi`, `opencode` and `copilot` can fork (`agy` has no native CLI fork); all seven non-gemini CLIs set `chat.export` (`can.export: true`); `claude`, `codex`, `pi` and `copilot` set `chat.import` (`can.import: true`); `gemini` sets neither export nor import. Except for claude, `native` is `false` for all eight.
 - Discovery: agy, claude, codex, kimi and pi carry `discover: { reader: agy }`, `{ reader: claude }`, `{ reader: codex }`, `{ reader: kimi }` and `{ reader: pi }`; copilot, gemini and opencode have none.
 
 **Chat facts**
@@ -265,10 +266,10 @@ gig SHALL ship `agy`, `claude`, `codex`, `copilot`, `gemini`, `kimi`, `opencode`
 | claude | lowercase UUID | `claude` | `claude` | `claude` | `claude` | `--resume <id>` | `--resume <id> --fork-session` | `argument` |
 | codex | UUID, any case | `codex` | — | `codex` | `codex` | `resume <id>` | `fork <id>` | `argument` |
 | agy | UUID, any case | `agy` | — | `agy` | — | `--conversation <id>` | — | `flag:--prompt-interactive` |
-| gemini | lowercase UUID | `gemini` | — | — | — | — | — | — |
-| kimi | `session_<lowercase UUID>` | `kimi` | — | `kimi` | — | `--session <id>` | — | — |
-| opencode | `ses_<12 hex><14 alnum>` | `session export --sanitize` | — | `opencode` | — | `--session <id>` | — | `flag:--prompt` |
-| copilot | UUID, any case | `copilot` | — | `copilot` | `copilot` | `--resume=<id>` | — | `flag:--interactive` |
+| gemini | lowercase UUID | `gemini` | — | — | — | `--resume <id>` | `--session-file <path>` | — |
+| kimi | `session_<lowercase UUID>` | `kimi` | — | `kimi` | — | `--session <id>` | `fork_create`: `kimi fork <id>` → `--session <new-id>` | — |
+| opencode | `ses_<12 hex><14 alnum>` | `session export --sanitize` | — | `opencode` | — | `--session <id>` | `fork_create`: `opencode api POST /api/session/<id>/fork --data {}` → `--session <new-id>` | `flag:--prompt` |
+| copilot | UUID, any case | `copilot` | — | `copilot` | `copilot` | `--resume=<id>` | `fork_create`: `{reader: copilot}` → `--resume=<new-id>` | `flag:--interactive` |
 | pi | UUID, any case | `pi` | — | `pi` | `pi` | `--session <id>` | `--fork <id>` | `argument` |
 
 The reader names in the table select a built-in reader ([chats](/resolution/chats.md)). opencode's locate is the export argv `opencode session export --sanitize -- {id}`. pi's `chat.id` is a case-insensitive UUID, so a custom `--session-id` token that is not a UUID is not a chat gig locates. The chat facts were checked against the verified versions below; gemini is unverified (not installed) and keeps hexokit's reader.

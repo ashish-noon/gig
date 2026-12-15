@@ -113,3 +113,12 @@ func ChatArgv(argv []string, id string) []string {
 	}
 	return out
 }
+
+// ChatArgvPath substitutes {path} into a file-based chat.fork argv.
+func ChatArgvPath(argv []string, path string) []string {
+	out := make([]string, len(argv))
+	for i, a := range argv {
+		out[i] = strings.ReplaceAll(a, PlaceholderPath, path)
+	}
+	return out
+}
