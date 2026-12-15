@@ -1,6 +1,6 @@
 ---
 type: memory
-description: "Locating, listing and measuring agent CLI chats: reader roots and env overrides, layered id guards, bounded header reads, Claude live detection, the Kimi index and tree merge, the Codex rollout filename convention, the pi session and Copilot session-state layouts, chat ls dedupe and limits, the OpenCode sanitized-export lifecycle, and chat stats (per-CLI token and effort extraction, invalidation, tps, capacity resolution)."
+description: "Locating, listing, measuring, exporting and importing agent CLI chats: reader roots and env overrides, layered id guards, bounded header reads, Claude live detection, Kimi/Codex/pi/Copilot layouts, chat ls dedupe, OpenCode export, chat stats, portable snapshot bundles, canonical transcript schema, 7 export readers, redaction, .tar.gz archives, .lineage.jsonl, Markdown render, and native/canonical/prompt import writers."
 ---
 # Chats
 
@@ -8,7 +8,7 @@ description: "Locating, listing and measuring agent CLI chats: reader roots and 
 
 ## Overview
 
-A chat is a conversation an agent CLI keeps. `src/internal/chats` locates one chat's path, lists recent chats and reports the latest turn's context use (`gig chat stats`) without printing, copying or caching conversation content (Constitution X). The one exception is a CLI whose store has no per-chat file: its own sanitizing export writes a private file under gig's state home. A definition's `chat` block selects a built-in reader or an export argv ([agent-cli-definitions](/resolution/agent-cli-definitions.md)); the commands are in [commands](/cli/commands.md) and their JSON in [json-envelope](/cli/json-envelope.md).
+A chat is a conversation an agent CLI keeps. `src/internal/chats` locates one chat's path, lists recent chats and reports the latest turn's context use (`gig chat stats`) passively without printing, copying or caching conversation content (Constitution X). For portability, explicit user-invoked commands (`gig chat export`, `gig chat export render`, `gig chat import`) normalize transcripts into immutable snapshot bundles under gig's state home, render Markdown, and atomically create new native session files (Constitution X & XI). A definition's `chat` block selects built-in locate, live, export and import readers or an export argv ([agent-cli-definitions](/resolution/agent-cli-definitions.md)); the commands are in [commands](/cli/commands.md) and their JSON in [json-envelope](/cli/json-envelope.md).
 
 ## Requirements
 
@@ -95,8 +95,49 @@ The `capacity_source` field identifies a transcript measurement (`reported`), an
 - **WHEN** `gig chat stats claude:<id>` runs
 - **THEN** it exits 1 with no output on stdout
 
-### Requirement: Principle X boundary
-gig SHALL locate chats and MUST NOT print, copy or cache their content. A reader may read as much of a chat file as it needs to confirm the id, the directory the chat belongs to, and the latest turn's token, model, effort and timing statistics. The one exception is the OpenCode sanitized export above, whose private file lives under gig's state home and is removed by a later export once it is past an hour. No transcript text from a file reader reaches stdout, stderr or the state home, and a stats error never echoes transcript content.
+### Requirement: Principle X and XI boundaries
+Passive inspection commands (`gig chat path`, `gig chat ls`, `gig chat stats`) SHALL locate chats and MUST NOT print, copy or cache conversation text. A passive reader may read only enough of a chat file to confirm an id, the directory the chat belongs to, and the latest turn's token, model, effort and timing statistics; the one passive exception is OpenCode's sanitized export under `<state>/gig/chats/<cli>/` (pruned after an hour).
+
+Explicit portability commands (`gig chat export`, `gig chat export render`, `gig chat import`) MAY read chat files, normalize turns, copy native files, render Markdown, store private (`0700`/`0600`) snapshot bundles under `<state>/gig/exports/`, and write requested `.tar.gz` archives or Markdown files. `gig chat import` MAY atomically create a **new** session file (with a freshly minted UUIDv4, never overwriting an existing file or editing CLI configuration) in a target CLI's session store. Conversation text MUST never appear in logs, diagnostics, error messages or telemetry (Constitution VII).
+
+### Requirement: Snapshot export store, IDs, and bundle layout
+`src/internal/chats` SHALL store immutable snapshot bundles under `${XDG_STATE_HOME:-$HOME/.local/state}/gig/exports/<id>/`, strictly separate from `<state>/gig/chats/<cli>/`. Directory components are created `0700` and files `0600`, verified via `os.Lstat` and uid checks (symlinks and foreign-owned directories are refused). Read-only operations (`ListBundles`, `LoadBundle`, `RemoveBundle`, `LookupParentExport`) inspect `<state>/gig/exports/` only if it already exists and MUST NOT create directories when absent.
+
+Each snapshot ID matches `^[0-9]{6}-[0-9a-z]{6}$` (UTC `YYMMDD` plus 6 unbiased `crypto/rand` lowercase base36 characters), allocated exclusively under `.lock` `flock` with up to 64 collision retries and atomic staging directory rename. Each bundle contains:
+
+- `manifest.yaml`: schema `1`, `id`, `exported_at` (UTC RFC3339), `origin: {cli, id, cwd?, host?, model?}`, optional `parent`, `turn_count`, `digest` (`sha256:<hex>` of `transcript.jsonl`), `redacted`, `has_native`, `has_summary`, `native_files`.
+- `transcript.jsonl`: canonical provider-neutral JSONL turns `{seq, ts?, role, model?, parts}` where `role` is `user|assistant|system`, `seq` is 1-based, and `parts` holds `text`, plain unsigned `thinking`, `tool_use` (with full `input`), and `tool_result` (with full `output` and `is_error`).
+- `native/`: raw source session file(s) copied unless `--no-native` is passed.
+- `summary.md`: optional sidecar supplied explicitly via `--summary <file|->` (non-empty valid UTF-8, bounded to 1 MiB).
+
+### Requirement: Opt-in redaction, portable archives, and fail-open lineage
+- **Redaction (`--redact`)**: Raw content is preserved verbatim by default (`redacted: false`). When `--redact` is passed, common credential patterns (PEM private keys, AWS `AKIA`/`ASIA` keys, GitHub `ghp_`/`gho_`/`ghs_`/`ghu_`/`ghr_`/`github_pat_`, `sk-...`, `AIza...`, Bearer tokens, and `password`/`secret`/`api_key`/`token` assignments and JSON keys) are scrubbed to `[REDACTED]` across `transcript.jsonl`, `summary.md`, and `native/` while keeping JSON/JSONL valid, and `redacted: true` is recorded.
+- **Portable `.tar.gz` (`--out`) and external import**: `PackArchive` writes a deterministic `.tar.gz` rooted at `<id>/` (`0700`/`0600`) atomically via temp+rename alongside saving into `<state>/gig/exports/<id>/`. `ImportExternalBundle` accepts a `.tar.gz` or external bundle directory (rejecting symlinks via `os.Lstat` at entry, path traversal `..`, absolute paths, non-regular entries, > 128 MiB uncompressed payloads, invalid manifest/ID, and SHA-256 digest mismatch). If `<id>` exists locally with a matching digest it reuses it; if the digest differs it fails with exit 1 without overwriting.
+- **Lineage (`.lineage.jsonl`)**: When `ImportChat` creates a native/canonical session `<cli>:<new-id>` from export `<id>`, `RecordLineage` appends `{"chat":"<cli>:<new-id>","export_id":"<id>","imported_at":"..."}` to `<state>/gig/exports/.lineage.jsonl` (`0600`) under `flock`. Subsequent `ExportChat` calls populate `manifest.yaml`'s `parent` from the newest valid matching record; missing, symlinked, or corrupt `.lineage.jsonl` data fails open (`""`).
+
+### Requirement: Canonical export readers and Markdown renderer
+`ExportChat` SHALL normalize native transcripts (bounded to 64 MiB) into canonical `transcript.jsonl` + `native/` copies for all 7 non-gemini shipped CLIs (`claude`, `codex`, `pi`, `copilot`, `opencode`, `kimi`, `agy`). CLIs without `chat.export` (such as `gemini`) fail with exit 1 naming the CLI.
+
+| Reader | Source files | Extracted turns & metadata |
+|---|---|---|
+| `claude` | `<id>.jsonl` (`native/session.jsonl`) | Skips sidechains and snapshot/meta records; extracts `user`/`assistant`, unsigned `thinking`, `tool_use`, `tool_result`, `cwd`, `model` |
+| `codex` | `rollout-*-<id>.jsonl` (`native/session.jsonl`) | Reads `session_meta`, `turn_context`, and `response_item` messages, `reasoning`, `function_call`/`custom_tool_call`, outputs |
+| `pi` | `<timestamp>_<id>.jsonl` (`native/session.jsonl`) | Reads `session` header, `message` (`user`, `assistant`, `toolResult`), `model_change`, and `compaction` (`system`); strips `thinkingSignature` |
+| `copilot` | `events.jsonl` + optional `workspace.yaml` | Extracts `session.start`, `user.message`, `assistant.message` (`toolRequests`), `tool.execution_complete`/`tool.result`, `session.usage_record` model |
+| `opencode` | Sanitized `Locate` export (`native/session.json`) | Extracts `info` directory/model and `messages[].parts[]` (`text`, `reasoning`, `tool`/`tool-invocation`) |
+| `kimi` | `wire.jsonl` + index `workDir` (`native/wire.jsonl`) | Extracts `turn.prompt`/`TurnBegin`, `ContentPart`, `ToolCall`, `ToolResult`, and `usage.record` model |
+| `agy` | `.system_generated/logs/transcript.jsonl` (`native/transcript.jsonl`) | Extracts `USER_INPUT`, `PLANNER_RESPONSE` (stripping effort suffix via `splitAgyModelEffort`), and `TOOL_RESPONSE` |
+
+`RenderMarkdown` formats any loaded bundle into Markdown (`# Chat Export <id>`, metadata list, `## Summary` when `summary.md` is present, and ordered `## User` / `## Assistant` / `## System` turns with full tool inputs and outputs in safely fenced blocks). `WriteRenderedMarkdown` writes rendered Markdown atomically (`0600`, `tmp.Sync()`) via `writePrivateAtomic`.
+
+### Requirement: Chat import writers and prompt fallback
+`ImportChat` resolves `--mode auto|native|canonical|prompt` (default `auto`) against the target CLI definition and bundle:
+
+- **`native` mode**: Requires `target == origin.cli`, `has_native: true`, and target `chat.import`. Mints a fresh RFC 4122 UUIDv4, remaps session ID and absolute `--cwd` (default `os.Getwd()`), and writes atomically without overwriting (`writeExclusiveSession` via temp + `os.Link`). Supported for `claude`, `codex`, `pi`, and `copilot`.
+- **`canonical` mode**: Requires target `chat.import` (`claude`, `codex`, `pi`, `copilot`). Mints a fresh UUIDv4 and synthesizes schema-valid target session files from `transcript.jsonl` (prepending `summary.md` when present) with full tool inputs and outputs folded into message text, chaining `parentUuid` (Claude) and `parentId` (pi v3), omitting unsigned thinking signatures, and encoding Copilot `workspace.yaml` via `yaml.Marshal` with directory cleanup on error.
+- **`prompt` mode**: Selected when `--mode prompt` is passed or when target lacks `chat.import` (`kimi`, `opencode`, `agy`, `gemini`, custom CLIs). Materializes `<state>/gig/exports/<id>/transcript.md` (`0600`), leaves target CLI stores untouched, writes no lineage record, and returns `chat: null` with a ready-to-use `prompt` referencing the Markdown file (and `summary.md` when present).
+
+Every session created by `native` or `canonical` mode is immediately locatable via `Locate` / `gig chat path <target>:<new-id>` and records lineage in `.lineage.jsonl`. Explicit `--mode native` on cross-CLI or `--no-native` bundles, and `--mode canonical` on a CLI without `chat.import`, fail with exit 1.
 
 ## Design Decisions
 
@@ -135,3 +176,21 @@ gig SHALL locate chats and MUST NOT print, copy or cache their content. A reader
 **Why**: Real pi transcripts show `totalTokens` equals input, cache and output tokens with `reasoning` already inside `output`, so adding it double counts.
 **Rejected**: `output + reasoning`, which overstates output by the reasoning count.
 *Introduced by*: 261212-1o3y-chat-stats-model-context-window
+
+### Separate portable snapshot IDs (`YYMMDD-xxxxxx`) from native chat refs (`<cli>:<id>`)
+**Decision**: Mint an immutable `YYMMDD-xxxxxx` snapshot ID for every export under `<state>/gig/exports/<id>/`, recording `origin: {cli, id, ...}` in `manifest.yaml` and tracking cross-CLI lineage in fail-open `.lineage.jsonl`.
+**Why**: Native IDs follow incompatible per-CLI grammars, cross-CLI import mints new native IDs, and snapshotting/forking across machines requires collision-free immutable checkpoint IDs without touching agent CLI stores.
+**Rejected**: Reusing `<cli>:<id>` (breaks on cross-CLI resume and multi-point checkpoints) or HexoKit tab IDs (violates Constitution IV and breaks when one tab hosts multiple chats).
+*Introduced by*: 261215-5wye-chat-export-import
+
+### Lossless same-CLI `native/` round-trip vs. safe cross-CLI `canonical` synthesis
+**Decision**: Same-CLI import copies `native/` with `cwd` and session ID remapping (`mode: native`); cross-CLI import synthesizes native turns from canonical `transcript.jsonl` with full tool inputs and outputs folded into message text and unsigned thinking stripped (`mode: canonical`); CLIs without a writer fall back to `mode: prompt` pointing at materialized `transcript.md`.
+**Why**: Preserves 100% fidelity when moving a CLI session across machines while preventing HTTP 400 rejections from mismatched tool schemas or invalid cryptographic thinking signatures when resuming across different CLIs, and guarantees every CLI has a working import path.
+**Rejected**: Synthesizing raw foreign `tool_use` blocks or thinking signatures across CLIs (rejected by provider APIs); failing hard on CLIs without native writers.
+*Introduced by*: 261215-5wye-chat-export-import
+
+### Decouple summary attachment from fast deterministic export
+**Decision**: `gig chat export` performs zero LLM calls; `summary.md` is an optional sidecar supplied explicitly via `--summary <file|->` in addition to `transcript.jsonl`.
+**Why**: Keeps `export` fast (milliseconds), deterministic, and offline (Constitution III), while supporting agent- or skill-authored handoff summaries alongside the full canonical transcript.
+**Rejected**: Implicitly invoking `gig run fast` during export (slow, nondeterministic, costs tokens, and breaks offline/fail-open expectations).
+*Introduced by*: 261215-5wye-chat-export-import

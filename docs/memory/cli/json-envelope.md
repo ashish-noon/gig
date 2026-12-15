@@ -1,6 +1,6 @@
 ---
 type: memory
-description: "Schema-1 JSON success and error envelopes for role decisions, rosters, CLI definitions, chat location, listing and stats, skill directories, lifecycle events, doctor checks, models, presets, hooks, roles and shorthand aliases. Covers chat references, cached model sources, built-in preset marks, preset documents and field-specific write refusals."
+description: "Schema-1 JSON success and error envelopes for role decisions, rosters, CLI definitions, chat path, listing, stats, export and import, skill directories, lifecycle events, doctor checks, models, presets, hooks, roles and shorthand aliases. Covers chat references, export bundles, cached model sources, built-in preset marks, preset documents and field-specific write refusals."
 ---
 # JSON Envelope
 
@@ -20,7 +20,7 @@ A success envelope SHALL contain `schema: 1`, `result` and `warnings`. The `warn
 
 - `command` is `{start, run?, prompt}`. `start` and `run` are JSON arrays of strings after placeholder substitution. `run` is omitted when the definition has no headless form.
 - `env` is the definition's `env` map of `$NAME` references, `{}` when none. Values are never expanded.
-- `can` is `{run, effort?, resume, fork, native}`.
+- `can` is `{run, effort?, resume, fork, export, import, native}`.
 - `start_prompt` is the definition's `start_prompt` (`argument` or `flag:<name>`) and is omitted when the definition sets none.
 - `chat` is the `<cli>:<id>` reference given to `--resume`/`--fork`, and is omitted when neither is given. `command.run` is unchanged by resume or fork.
 - `model` and `effort` are empty strings when nothing set them.
@@ -62,7 +62,7 @@ A layer appears even when its `set` is empty. `hook`, `config` and `repo` are sh
 - **THEN** `flag.set` is `{cli: codex}`, the `preset` layer is `{preset claude, {cli: claude}}`, and `result` model and effort come from the `cli` layer
 
 ### Requirement: `gig clis` result
-`result` SHALL be an array in CLI name order with entries of the form `{name, source, path?, description, extends?, can, installed}`. `source` is `shipped` or `user`, `path` appears only for a user definition, `extends` appears when set and `can` is `{run, effort?, resume, fork, native}`. The boolean `installed` is always present and uses the same launch executable check as the human list. Skipped definition warnings appear in `warnings`. See [commands](/cli/commands.md#requirement-gig-clis).
+`result` SHALL be an array in CLI name order with entries of the form `{name, source, path?, description, extends?, can, installed}`. `source` is `shipped` or `user`, `path` appears only for a user definition, `extends` appears when set and `can` is `{run, effort?, resume, fork, export, import, native}`. The boolean `installed` is always present and uses the same launch executable check as the human list. Skipped definition warnings appear in `warnings`. See [commands](/cli/commands.md#requirement-gig-clis).
 
 With `--full`, `result` is an array in the same order whose entries are exactly the [definition object](/cli/json-envelope.md#requirement-gig-clis-show-result) that `gig clis show <name> --json` returns, including `installed`. `--full` requires `--json`.
 
@@ -73,7 +73,7 @@ With `--full`, `result` is an array in the same order whose entries are exactly 
 - `process` is `{binary, comm, host?, version?}`; `comm` defaults to `[binary]` and `version` to `[binary, --version]`.
 - `skills` is `{dirs, project}`, with both arrays always present under the key when `skills` is set.
 - `screen` is `{composer?, walls?, paste_chips?, image_chips?, popups?}`, each array present when set and a wall `{kind, text}`.
-- `chat` is `{id, locate?, live?, resume?, fork?}` with the set sub-keys present; `locate` is `{"reader": "<name>"}` or `{"export": [...]}`.
+- `chat` is `{id, locate?, live?, export?, import?, resume?, fork?}` with the set sub-keys present; `locate` is `{"reader": "<name>"}` or `{"export": [...]}`; `export` and `import` are `{"reader": "<name>"}`.
 - `events` is `{installer: {"reader": "<name>"}, path, moments: {<moment>: [{"event", "matcher"?}]}, payload?: {chat_field?, mid_turn_sources?, idle_field?}, reply?, note?}`.
 - `start_prompt` is the configured prompt mode.
 - `verified` is the version string.
@@ -116,7 +116,11 @@ Both arrays are always present. An explicitly empty CLI argument is an unknown-C
   "tps": null, "observed_at": "2026-12-12T05:07:46Z" }
 ```
 
-`used_tokens` is an integer above 0: the latest request's context occupancy, never a session total. `model`, `effort`, `capacity_tokens`, `capacity_source`, `output_tokens` and `tps` are `null` when unknown; `output_tokens` is 0 or more, `tps` is a number above 0 rounded to one decimal and set only from timing the transcript records, and `observed_at` is RFC 3339 UTC. A chat with no current measurement is exit 1 with the operational error envelope, not a success envelope. See [commands](/cli/commands.md#requirement-gig-chat) and [chats](/resolution/chats.md).
+`used_tokens` is an integer above 0: the latest request's context occupancy, never a session total. `model`, `effort`, `capacity_tokens`, `capacity_source`, `output_tokens` and `tps` are `null` when unknown; `output_tokens` is 0 or more, `tps` is a number above 0 rounded to one decimal and set only from timing the transcript records, and `observed_at` is RFC 3339 UTC. A chat with no current measurement is exit 1 with the operational error envelope, not a success envelope.
+
+`gig chat export <cli>:<id> --json` returns `{id, path, archive?, origin, parent, turn_count, digest, redacted, has_native, has_summary, exported_at}` (`parent` is string or `null`, `archive` is omitted unless `--out` is passed, `origin` is `{cli, id, cwd?, host?, model?}`). `gig chat export ls --json` returns an array of `{id, origin, parent, turn_count, has_native, has_summary, redacted, exported_at, path}`. `gig chat export show <id> --json` returns `{schema: 1, id, path, transcript_path, summary_path, native_dir, native_files?, origin, parent, turn_count, digest, redacted, has_native, has_summary, exported_at}` (`summary_path`, `native_dir`, `parent` nullable). `gig chat export rm <id> --json` returns `{id, path, removed: true}`. `gig chat export render <id> --json` returns `{id, format, markdown, out?}`.
+
+`gig chat import <id-or-path> --cli <target> --json` returns `{mode, cli, id, chat, path, from_export, origin, cwd, transcript_path, summary_path, prompt}`. In `native`/`canonical` modes `id` and `chat` are strings and `prompt` is `null`; in `prompt` mode `id` and `chat` are `null`, `path` is `<bundle>/transcript.md`, and `prompt` is the instruction string. See [commands](/cli/commands.md#requirement-gig-chat) and [chats](/resolution/chats.md).
 
 ### Requirement: `gig events` results
 Every `gig events` subcommand with `--json` prints a schema-1 envelope with `result` and no `sources`; skipped definition and malformed-record warnings are in `warnings`.
