@@ -1161,10 +1161,10 @@ func TestClis_CanResumeAndForkAreDerived(t *testing.T) {
 		"agy":      {true, false, true, false},
 		"claude":   {true, true, true, true},
 		"codex":    {true, true, true, true},
-		"copilot":  {true, false, true, true},
-		"gemini":   {false, false, false, false},
-		"kimi":     {true, false, true, false},
-		"opencode": {true, false, true, false},
+		"copilot":  {true, true, true, true},
+		"gemini":   {true, true, false, false},
+		"kimi":     {true, true, true, false},
+		"opencode": {true, true, true, false},
 		"pi":       {true, true, true, true},
 	}
 	for _, row := range env.Result {

@@ -43,17 +43,19 @@ func TestWho_ResumeDropsAPresetsModelWhenItNamesAnotherCLI(t *testing.T) {
 }
 
 func TestWho_ForkAndResumeCapabilityErrors(t *testing.T) {
+	home := t.TempDir()
+	writeCLI(t, home, "noresume", "description: no resume\nstart: [noresume]\nchat: {id: '^[a-z]+$'}\n")
 	cases := []struct {
 		name string
 		args []string
 		want string
 	}{
-		{"fork without chat.fork", []string{"--fork", "kimi:" + kimiID}, "chat.fork"},
-		{"resume without chat.resume", []string{"--resume", "gemini:" + geminiID}, "chat.resume"},
+		{"fork without chat.fork", []string{"--fork", "agy:" + agyID}, "cannot fork"},
+		{"resume without chat.resume", []string{"--resume", "noresume:abc"}, "chat.resume"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			r := runEnv(t, opts{}, append([]string{"who"}, append(tc.args, "--json")...)...)
+			r := runEnv(t, opts{home: home}, append([]string{"who"}, append(tc.args, "--json")...)...)
 			if r.exit != 1 || !strings.Contains(r.stderr, tc.want) {
 				t.Errorf("exit %d, stderr %q; want exit 1 naming %s", r.exit, r.stderr, tc.want)
 			}

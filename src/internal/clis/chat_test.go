@@ -249,3 +249,201 @@ func TestChatIDAlternationIsFullyAnchored(t *testing.T) {
 		t.Error("a partially anchored alternation admitted a partial id")
 	}
 }
+
+func TestChatForkCreateAndPathValidation(t *testing.T) {
+	cases := []struct{ name, body, wantErr string }{
+		{
+			"fork with {path} valid when locate set",
+			"start: [a]\nchat: {id: '[a-z]+', locate: {reader: gemini}, fork: ['--session-file', '{path}']}\n",
+			"",
+		},
+		{
+			"fork with {path} requires chat.locate",
+			"start: [a]\nchat: {id: '[a-z]+', fork: ['--session-file', '{path}']}\n",
+			"chat.locate",
+		},
+		{
+			"fork with both {id} and {path} rejected",
+			"start: [a]\nchat: {id: '[a-z]+', locate: {reader: gemini}, fork: ['--id', '{id}', '--file', '{path}']}\n",
+			"chat.fork",
+		},
+		{
+			"fork_create argv with id_pattern valid",
+			"start: [a]\nchat: {id: '[a-z]+', resume: ['--session', '{id}'], fork_create: {argv: [a, fork, '{id}'], id_pattern: 'Forked to ([a-z]+)'}}\n",
+			"",
+		},
+		{
+			"fork_create argv with id_json valid",
+			"start: [a]\nchat: {id: '[a-z]+', resume: ['--session', '{id}'], fork_create: {argv: [a, api, '/s/{id}/fork'], id_json: 'data.id'}}\n",
+			"",
+		},
+		{
+			"fork_create reader valid with locate and resume",
+			"start: [a]\nchat: {id: '[a-z]+', locate: {reader: copilot}, resume: ['--resume={id}'], fork_create: {reader: copilot}}\n",
+			"",
+		},
+		{
+			"fork_create requires chat.id",
+			"start: [a]\nchat: {fork_create: {reader: copilot}}\n",
+			"chat.id",
+		},
+		{
+			"fork_create requires chat.resume",
+			"start: [a]\nchat: {id: '[a-z]+', locate: {reader: copilot}, fork_create: {reader: copilot}}\n",
+			"chat.resume",
+		},
+		{
+			"fork_create reader requires chat.locate",
+			"start: [a]\nchat: {id: '[a-z]+', resume: ['--resume={id}'], fork_create: {reader: copilot}}\n",
+			"chat.locate",
+		},
+		{
+			"fork_create unknown reader rejected",
+			"start: [a]\nchat: {id: '[a-z]+', locate: {reader: copilot}, resume: ['--r', '{id}'], fork_create: {reader: nope}}\n",
+			"known reader",
+		},
+		{
+			"fork_create reader with id_pattern rejected",
+			"start: [a]\nchat: {id: '[a-z]+', locate: {reader: copilot}, resume: ['--r', '{id}'], fork_create: {reader: copilot, id_pattern: '([a-z]+)'}}\n",
+			"fork_create",
+		},
+		{
+			"fork_create both reader and argv rejected",
+			"start: [a]\nchat: {id: '[a-z]+', locate: {reader: copilot}, resume: ['--r', '{id}'], fork_create: {reader: copilot, argv: [a, fork, '{id}'], id_json: 'id'}}\n",
+			"not both",
+		},
+		{
+			"fork_create argv without extractor rejected",
+			"start: [a]\nchat: {id: '[a-z]+', resume: ['--r', '{id}'], fork_create: {argv: [a, fork, '{id}']}}\n",
+			"id_pattern",
+		},
+		{
+			"fork_create argv with both extractors rejected",
+			"start: [a]\nchat: {id: '[a-z]+', resume: ['--r', '{id}'], fork_create: {argv: [a, fork, '{id}'], id_pattern: '([a-z]+)', id_json: 'id'}}\n",
+			"not both",
+		},
+		{
+			"fork_create argv missing {id} rejected",
+			"start: [a]\nchat: {id: '[a-z]+', resume: ['--r', '{id}'], fork_create: {argv: [a, fork], id_json: 'id'}}\n",
+			"{id}",
+		},
+		{
+			"fork_create id_pattern without capture group rejected",
+			"start: [a]\nchat: {id: '[a-z]+', resume: ['--r', '{id}'], fork_create: {argv: [a, fork, '{id}'], id_pattern: 'Forked to [a-z]+'}}\n",
+			"capture",
+		},
+		{
+			"fork_create bad id_pattern regex rejected",
+			"start: [a]\nchat: {id: '[a-z]+', resume: ['--r', '{id}'], fork_create: {argv: [a, fork, '{id}'], id_pattern: '['}}\n",
+			"id_pattern",
+		},
+		{
+			"fork_create bad id_json path rejected",
+			"start: [a]\nchat: {id: '[a-z]+', resume: ['--r', '{id}'], fork_create: {argv: [a, fork, '{id}'], id_json: 'data..id'}}\n",
+			"id_json",
+		},
+		{
+			"both chat.fork and chat.fork_create rejected",
+			"start: [a]\nchat: {id: '[a-z]+', resume: ['--r', '{id}'], fork: ['--f', '{id}'], fork_create: {argv: [a, fork, '{id}'], id_json: 'id'}}\n",
+			"fork_create",
+		},
+		{
+			"can.fork false disagrees with fork_create",
+			"start: [a]\ncan: {fork: false}\nchat: {id: '[a-z]+', resume: ['--r', '{id}'], fork_create: {argv: [a, fork, '{id}'], id_json: 'id'}}\n",
+			"can.fork",
+		},
+		{
+			"can.fork true agrees with fork_create",
+			"start: [a]\ncan: {fork: true}\nchat: {id: '[a-z]+', resume: ['--r', '{id}'], fork_create: {argv: [a, fork, '{id}'], id_json: 'id'}}\n",
+			"",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, d, warnings := loadUserOne(t, tc.body)
+			if tc.wantErr == "" {
+				if d == nil {
+					t.Fatalf("definition was skipped: %s", warnings)
+				}
+				return
+			}
+			if d != nil {
+				t.Fatalf("definition loaded; warnings = %q", warnings)
+			}
+			if !strings.Contains(warnings, tc.wantErr) {
+				t.Fatalf("warnings %q do not name %q", warnings, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestChatForkCreateExtends(t *testing.T) {
+	root := t.TempDir()
+	// Child inherits kimi's fork_create.
+	writeUser(t, root, "kimi-kid", "extends: kimi\n")
+	// Child clears kimi's fork_create with {} and switches to direct fork.
+	writeUser(t, root, "kimi-direct", "extends: kimi\nchat: {fork_create: {}, fork: ['--fork', '{id}']}\n")
+	// Child clears claude's fork with [] and switches to fork_create.
+	writeUser(t, root, "claude-clone", "extends: claude\nchat: {fork: [], fork_create: {reader: claude}}\n")
+
+	s, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Warnings) != 0 {
+		t.Fatalf("unexpected warnings: %v", s.Warnings)
+	}
+
+	kid, err := s.Lookup("kimi-kid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !kid.Can.Fork || kid.Chat.ForkCreate == nil || len(kid.Chat.ForkCreate.Argv) == 0 {
+		t.Errorf("kimi-kid did not inherit fork_create: can.fork=%v chat=%+v", kid.Can.Fork, kid.Chat)
+	}
+
+	direct, err := s.Lookup("kimi-direct")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !direct.Can.Fork || direct.Chat.ForkCreate != nil || len(direct.Chat.Fork) != 2 {
+		t.Errorf("kimi-direct did not switch to direct fork: can.fork=%v chat=%+v", direct.Can.Fork, direct.Chat)
+	}
+
+	clone, err := s.Lookup("claude-clone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !clone.Can.Fork || len(clone.Chat.Fork) != 0 || clone.Chat.ForkCreate == nil || clone.Chat.ForkCreate.Reader != ChatReaderClaude {
+		t.Errorf("claude-clone did not switch to fork_create reader: can.fork=%v chat=%+v", clone.Can.Fork, clone.Chat)
+	}
+}
+
+func TestShippedNativeForkCapabilities(t *testing.T) {
+	s, err := Load(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]struct {
+		resume bool
+		fork   bool
+	}{
+		"agy":      {true, false},
+		"claude":   {true, true},
+		"codex":    {true, true},
+		"copilot":  {true, true},
+		"gemini":   {true, true},
+		"kimi":     {true, true},
+		"opencode": {true, true},
+		"pi":       {true, true},
+	}
+	for name, w := range want {
+		d, err := s.Lookup(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.Can.Resume != w.resume || d.Can.Fork != w.fork {
+			t.Errorf("%s: can.resume=%v can.fork=%v, want %v %v", name, d.Can.Resume, d.Can.Fork, w.resume, w.fork)
+		}
+	}
+}
