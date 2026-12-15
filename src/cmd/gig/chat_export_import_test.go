@@ -62,7 +62,7 @@ func setupRichClaudeChat(t *testing.T, home, id, cwd, secret string) string {
 			},
 		}},
 		rec{"type": "user", "uuid": "u2", "timestamp": "2026-12-15T10:00:03Z", "cwd": cwd, "isSidechain": false, "sessionId": id, "message": rec{
-			"role": "user",
+			"role":    "user",
 			"content": []rec{{"type": "tool_result", "tool_use_id": "call_1", "content": "port: 8080"}},
 		}},
 	)

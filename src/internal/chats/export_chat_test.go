@@ -60,7 +60,7 @@ func TestExportChat_AllSevenNonGeminiCLIs(t *testing.T) {
 			}},
 			obj{"type": "assistant", "timestamp": "2026-12-15T10:00:02Z", "cwd": "/repo", "isSidechain": true, "sessionId": id, "message": obj{"role": "assistant", "content": "sidechain"}},
 			obj{"type": "user", "timestamp": "2026-12-15T10:00:03Z", "cwd": "/repo", "isSidechain": false, "sessionId": id, "message": obj{
-				"role": "user",
+				"role":    "user",
 				"content": []obj{{"type": "tool_result", "tool_use_id": "toolu_1", "content": "package main"}},
 			}},
 		)
@@ -199,7 +199,7 @@ func TestExportChat_AllSevenNonGeminiCLIs(t *testing.T) {
 			obj{"type": "session.start", "timestamp": "2026-12-15T10:00:00Z", "data": obj{"sessionId": id, "context": obj{"cwd": "/cop/repo"}}},
 			obj{"type": "user.message", "timestamp": "2026-12-15T10:00:01Z", "data": obj{"content": "Hello copilot"}},
 			obj{"type": "assistant.message", "timestamp": "2026-12-15T10:00:02Z", "data": obj{
-				"content": "Running view",
+				"content":      "Running view",
 				"toolRequests": []obj{{"toolCallId": "tc_1", "name": "view", "arguments": obj{"path": "README.md"}}},
 			}},
 			obj{"type": "tool.execution_complete", "timestamp": "2026-12-15T10:00:03Z", "data": obj{

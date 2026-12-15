@@ -30,7 +30,7 @@ func TestImportChat_SameCLINativeAndCrossCLICanonical(t *testing.T) {
 			},
 		}},
 		obj{"type": "user", "uuid": "u2", "timestamp": "2026-12-15T10:00:03Z", "cwd": "/orig/repo", "isSidechain": false, "sessionId": origID, "message": obj{
-			"role": "user",
+			"role":    "user",
 			"content": []obj{{"type": "tool_result", "tool_use_id": "toolu_1", "content": "module github.com/sahil87/gig"}},
 		}},
 	)

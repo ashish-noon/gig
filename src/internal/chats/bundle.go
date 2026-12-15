@@ -41,10 +41,10 @@ const (
 	LineageFileName      = ".lineage.jsonl"
 
 	// Resource bounds.
-	MaxSummaryBytes            = 1 << 20   // 1 MiB
-	MaxTranscriptBytes         = 64 << 20  // 64 MiB
+	MaxSummaryBytes             = 1 << 20   // 1 MiB
+	MaxTranscriptBytes          = 64 << 20  // 64 MiB
 	MaxArchiveUncompressedBytes = 128 << 20 // 128 MiB
-	MaxIDAttempts              = 64
+	MaxIDAttempts               = 64
 
 	bundleDirMode  = 0o700
 	bundleFileMode = 0o600
