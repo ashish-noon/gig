@@ -146,21 +146,16 @@ func writeTarEntry(tw *tar.Writer, name, path string, info fs.FileInfo, modTime 
 // digest already exists locally, reused is true; if a different digest exists
 // for the same ID, it returns an error without overwriting.
 func ImportExternalBundle(srcPath string) (Bundle, bool, error) {
-	root, err := ExportsRoot()
-	if err != nil {
-		return Bundle{}, false, err
-	}
 	info, err := os.Lstat(srcPath)
 	if err != nil {
 		return Bundle{}, false, fmt.Errorf("cannot read %s: %w", srcPath, err)
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
-		// Follow symlink only for regular file or real directory via os.Stat?
-		// Keep strict: stat target and validate contents safely.
-		info, err = os.Stat(srcPath)
-		if err != nil {
-			return Bundle{}, false, fmt.Errorf("cannot read %s: %w", srcPath, err)
-		}
+		return Bundle{}, false, fmt.Errorf("refusing symlinked export source %s", srcPath)
+	}
+	root, err := ExportsRoot()
+	if err != nil {
+		return Bundle{}, false, err
 	}
 
 	stageDir, err := os.MkdirTemp(root, ".stage-import-*")

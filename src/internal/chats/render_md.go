@@ -6,6 +6,12 @@ import (
 	"strings"
 )
 
+// WriteRenderedMarkdown atomically writes rendered Markdown to path with
+// private 0600 permissions.
+func WriteRenderedMarkdown(path string, content []byte) error {
+	return writePrivateAtomic(path, content)
+}
+
 // RenderMarkdown formats a stored snapshot bundle as human- and agent-readable
 // Markdown, preserving full tool call inputs and outputs.
 func RenderMarkdown(b Bundle) string {

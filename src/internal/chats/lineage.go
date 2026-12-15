@@ -68,8 +68,8 @@ func LookupParentExport(chatRef string) string {
 	if chatRef == "" {
 		return ""
 	}
-	root, err := ExportsRoot()
-	if err != nil {
+	root, ok, err := existingExportsRoot()
+	if err != nil || !ok {
 		return ""
 	}
 	data, err := readRegularBounded(filepath.Join(root, LineageFileName), maxLineageBytes)

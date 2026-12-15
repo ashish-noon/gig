@@ -322,6 +322,22 @@ func TestArchive_PackUnpackAndSecurity(t *testing.T) {
 		t.Error("expected collision error when same ID has different digest")
 	}
 
+	// Symlinked external sources (file or directory) must be refused consistently.
+	symTgz := filepath.Join(t.TempDir(), "sym.tar.gz")
+	if err := os.Symlink(tgz, symTgz); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ImportExternalBundle(symTgz); err == nil {
+		t.Error("ImportExternalBundle allowed symlinked .tar.gz")
+	}
+	symDir := filepath.Join(t.TempDir(), "symdir")
+	if err := os.Symlink(b.Dir, symDir); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ImportExternalBundle(symDir); err == nil {
+		t.Error("ImportExternalBundle allowed symlinked bundle directory")
+	}
+
 	// Malicious archives must all fail cleanly.
 	for _, tc := range []struct {
 		name    string
@@ -401,6 +417,29 @@ func writeTarGz(t *testing.T, path string, entries []tarEntry) {
 	}
 	if err := gw.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestReadOnlyLookups_DoNotCreateExportsDir(t *testing.T) {
+	stateHome := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", stateHome)
+
+	if rows, err := ListBundles(20); err != nil || len(rows) != 0 {
+		t.Fatalf("ListBundles on empty state = %+v, err=%v", rows, err)
+	}
+	if _, err := LoadBundle("261215-aaaaaa"); err == nil {
+		t.Error("LoadBundle on empty state succeeded, want error")
+	}
+	if _, err := RemoveBundle("261215-aaaaaa"); err == nil {
+		t.Error("RemoveBundle on empty state succeeded, want error")
+	}
+	if got := LookupParentExport("claude:id1"); got != "" {
+		t.Errorf("LookupParentExport = %q, want empty", got)
+	}
+
+	exportsDir := filepath.Join(stateHome, "gig", "exports")
+	if _, err := os.Stat(exportsDir); !os.IsNotExist(err) {
+		t.Errorf("read-only lookup created %s (err=%v)", exportsDir, err)
 	}
 }
 

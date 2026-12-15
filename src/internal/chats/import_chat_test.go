@@ -1,11 +1,14 @@
 package chats
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
 func TestImportChat_SameCLINativeAndCrossCLICanonical(t *testing.T) {
@@ -282,5 +285,165 @@ func TestImportChat_PromptFallbackAndCrossMachineTarball(t *testing.T) {
 	}
 	if _, err := ImportChat(ImportOptions{Source: b.Manifest.ID, TargetDef: loadShippedCLI(t, "claude"), Mode: "bogus"}); err == nil {
 		t.Error("expected error for bogus mode")
+	}
+}
+
+func TestImportChat_PiParentChainAndCrossCLIIntoClaudeAndCopilotYAML(t *testing.T) {
+	home := t.TempDir()
+	state := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", state)
+
+	// Start with a Codex session with tool_use + tool_result + assistant reply.
+	codexOrigID := "01a06319-6a63-7791-84df-86736cd58e2e"
+	codexPath := filepath.Join(home, ".codex", "sessions", "2026", "12", "15", "rollout-2026-12-15T10-00-00-"+codexOrigID+".jsonl")
+	writeFixtureLines(t, codexPath,
+		obj{"timestamp": "2026-12-15T10:00:00Z", "type": "session_meta", "payload": obj{"id": codexOrigID, "cwd": "/src/codex"}},
+		obj{"timestamp": "2026-12-15T10:00:01Z", "type": "response_item", "payload": obj{"type": "message", "role": "user", "content": []obj{{"type": "input_text", "text": "Run tests"}}}},
+		obj{"timestamp": "2026-12-15T10:00:02Z", "type": "response_item", "payload": obj{"type": "function_call", "call_id": "c1", "name": "Bash", "arguments": `{"command":"go test ./..."}`}},
+		obj{"timestamp": "2026-12-15T10:00:03Z", "type": "response_item", "payload": obj{"type": "function_call_output", "call_id": "c1", "output": "ok all"}},
+		obj{"timestamp": "2026-12-15T10:00:04Z", "type": "response_item", "payload": obj{"type": "message", "role": "assistant", "content": []obj{{"type": "output_text", "text": "Tests passed."}}}},
+	)
+
+	// 1. codex -> pi (verify pi v3 parentId chain across all message entries).
+	expCodex, err := ExportChat(ExportOptions{Def: loadShippedCLI(t, "codex"), ID: codexOrigID, Summary: []byte("Codex summary")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	destCwd := filepath.Join(t.TempDir(), "repo: v2")
+	if err := os.MkdirAll(destCwd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	piDef := loadShippedCLI(t, "pi")
+	impPi, err := ImportChat(ImportOptions{Source: expCodex.ID, TargetDef: piDef, Cwd: destCwd, Mode: ImportModeAuto})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Locate(piDef, *impPi.ID); err != nil {
+		t.Fatalf("Locate pi after codex->pi: %v", err)
+	}
+	piBytes, err := os.ReadFile(impPi.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var piEntries []struct {
+		Type     string  `json:"type"`
+		ID       string  `json:"id"`
+		ParentID *string `json:"parentId"`
+		HasKey   bool
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(piBytes)), "\n") {
+		var raw map[string]any
+		if err := json.Unmarshal([]byte(line), &raw); err != nil {
+			t.Fatal(err)
+		}
+		if raw["type"] != "message" {
+			continue
+		}
+		var entry struct {
+			Type     string  `json:"type"`
+			ID       string  `json:"id"`
+			ParentID *string `json:"parentId"`
+		}
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatal(err)
+		}
+		_, hasParentKey := raw["parentId"]
+		piEntries = append(piEntries, struct {
+			Type     string  `json:"type"`
+			ID       string  `json:"id"`
+			ParentID *string `json:"parentId"`
+			HasKey   bool
+		}{entry.Type, entry.ID, entry.ParentID, hasParentKey})
+	}
+	if len(piEntries) < 4 {
+		t.Fatalf("expected >= 4 pi message entries, got %d", len(piEntries))
+	}
+	for i, e := range piEntries {
+		if !e.HasKey {
+			t.Fatalf("pi entry %d missing parentId key", i)
+		}
+		if i == 0 && e.ParentID != nil {
+			t.Errorf("pi entry 0 parentId = %v, want nil", *e.ParentID)
+		}
+		if i > 0 && (e.ParentID == nil || *e.ParentID != piEntries[i-1].ID) {
+			t.Errorf("pi entry %d parentId = %v, want %q", i, e.ParentID, piEntries[i-1].ID)
+		}
+	}
+
+	// 2. pi -> copilot (verify workspace.yaml parses cleanly even with ": " in cwd).
+	expPi, err := ExportChat(ExportOptions{Def: piDef, ID: *impPi.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	copDef := loadShippedCLI(t, "copilot")
+	impCop, err := ImportChat(ImportOptions{Source: expPi.ID, TargetDef: copDef, Cwd: destCwd, Mode: ImportModeAuto})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Locate(copDef, *impCop.ID); err != nil {
+		t.Fatalf("Locate copilot after pi->copilot: %v", err)
+	}
+	wsBytes, err := os.ReadFile(filepath.Join(filepath.Dir(impCop.Path), "workspace.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wsDoc map[string]string
+	if err := yaml.Unmarshal(wsBytes, &wsDoc); err != nil {
+		t.Fatalf("workspace.yaml invalid YAML: %v\n%s", err, wsBytes)
+	}
+	if wsDoc["cwd"] != destCwd || wsDoc["id"] != *impCop.ID {
+		t.Errorf("workspace.yaml = %+v, want cwd=%q id=%q", wsDoc, destCwd, *impCop.ID)
+	}
+
+	// 3. copilot -> claude (verify claudeWriter.WriteCanonical: parentUuid chain, sessionId, cwd, tool I/O, Locate).
+	expCop, err := ExportChat(ExportOptions{Def: copDef, ID: *impCop.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	claudeDef := loadShippedCLI(t, "claude")
+	impClaude, err := ImportChat(ImportOptions{Source: expCop.ID, TargetDef: claudeDef, Cwd: destCwd, Mode: ImportModeAuto})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if impClaude.Mode != ImportModeCanonical {
+		t.Errorf("copilot -> claude mode = %q, want canonical", impClaude.Mode)
+	}
+	locClaude, err := Locate(claudeDef, *impClaude.ID)
+	if err != nil {
+		t.Fatalf("Locate claude after copilot->claude: %v", err)
+	}
+	claudeBytes, err := os.ReadFile(locClaude.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claudeText := string(claudeBytes)
+	for _, want := range []string{"go test ./...", "ok all", "Tests passed.", *impClaude.ID} {
+		if !strings.Contains(claudeText, want) {
+			t.Errorf("claude canonical missing %q:\n%s", want, claudeText)
+		}
+	}
+	var prevClaudeUUID *string
+	for idx, line := range strings.Split(strings.TrimSpace(claudeText), "\n") {
+		var rec struct {
+			UUID       string  `json:"uuid"`
+			ParentUUID *string `json:"parentUuid"`
+			SessionID  string  `json:"sessionId"`
+			Cwd        string  `json:"cwd"`
+		}
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("claude line %d invalid JSON: %v", idx, err)
+		}
+		if rec.SessionID != *impClaude.ID || rec.Cwd != destCwd {
+			t.Errorf("claude line %d sessionId/cwd = %q/%q, want %q/%q", idx, rec.SessionID, rec.Cwd, *impClaude.ID, destCwd)
+		}
+		if idx == 0 && rec.ParentUUID != nil {
+			t.Errorf("claude line 0 parentUuid = %v, want nil", *rec.ParentUUID)
+		}
+		if idx > 0 && (rec.ParentUUID == nil || *rec.ParentUUID != *prevClaudeUUID) {
+			t.Errorf("claude line %d parentUuid = %v, want %q", idx, rec.ParentUUID, *prevClaudeUUID)
+		}
+		u := rec.UUID
+		prevClaudeUUID = &u
 	}
 }

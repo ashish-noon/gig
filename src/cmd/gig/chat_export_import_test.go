@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -272,4 +273,38 @@ func TestChatExportImport_ExitCodesAndCompletions(t *testing.T) {
 	checkCompletion(t, o, []string{expEnv.Result.ID}, ":4", "chat", "export", "render", "")
 	checkCompletion(t, o, []string{"agy", "claude", "codex", "copilot", "gemini", "kimi", "opencode", "pi"}, ":4", "chat", "import", "--cli", "")
 	checkCompletion(t, o, []string{"auto", "canonical", "native", "prompt"}, ":4", "chat", "import", "--mode", "")
+}
+
+func TestChatExport_NoDuplicateWarningAndReadOnlyLsLeavesStateClean(t *testing.T) {
+	home := t.TempDir()
+	state := filepath.Join(home, "state")
+	o := chatOpts(t, home, "XDG_STATE_HOME="+state)
+
+	// Read-only `chat export ls` on fresh HOME must not create <state>/gig/exports/.
+	lsR := runEnv(t, o, "chat", "export", "ls")
+	if lsR.exit != 0 || lsR.stderr != "" {
+		t.Fatalf("export ls on fresh HOME: exit=%d stderr=%q", lsR.exit, lsR.stderr)
+	}
+	if _, err := os.Stat(filepath.Join(state, "gig", "exports")); !os.IsNotExist(err) {
+		t.Errorf("chat export ls created %s", filepath.Join(state, "gig", "exports"))
+	}
+
+	// A broken user CLI definition emits one warning; chat export must print it
+	// once on stderr (not twice) while including it in --json warnings.
+	writeCLI(t, home, "broken", "description: broken\nstart: [broken]\nprompt: bogus\n")
+	setupRichClaudeChat(t, home, claudeID, home, "ok")
+	r := runEnv(t, o, "chat", "export", "claude:"+claudeID, "--json")
+	if r.exit != 0 {
+		t.Fatalf("export with warning: exit=%d stderr=%q", r.exit, r.stderr)
+	}
+	if count := strings.Count(r.stderr, "broken.yaml"); count != 1 {
+		t.Errorf("stderr mentioned broken.yaml %d times, want 1:\n%s", count, r.stderr)
+	}
+	var env exportEnvelope
+	if err := json.Unmarshal([]byte(r.stdout), &env); err != nil {
+		t.Fatal(err)
+	}
+	if len(env.Warnings) != 1 || !strings.Contains(env.Warnings[0], "broken.yaml") {
+		t.Errorf("json warnings = %v, want broken.yaml once", env.Warnings)
+	}
 }

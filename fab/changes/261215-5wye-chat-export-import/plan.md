@@ -136,14 +136,14 @@ All commands SHALL follow gig's schema-1 JSON envelope (`--json`), exit-code con
 
 ### Phase 2: Core Implementation
 
-- [x] T003 Write failing tests and implement canonical transcript schema (`Turn`, `Part`), snapshot store (`<state>/gig/exports/<id>/`), `YYMMDD-xxxxxx` exclusive ID allocator, `manifest.yaml`, `--summary`, `--redact`, `.tar.gz` pack/unpack with security validation, and fail-open `.lineage.jsonl` in `src/internal/chats/bundle.go`, `src/internal/chats/archive.go`, `src/internal/chats/redact.go`, `src/internal/chats/lineage.go`, and `src/internal/chats/bundle_test.go` <!-- R3 --> <!-- R4 -->
+- [x] T003 Write failing tests and implement canonical transcript schema (`Turn`, `Part`), snapshot store (`<state>/gig/exports/<id>/`), `YYMMDD-xxxxxx` exclusive ID allocator, `manifest.yaml`, `--summary`, `--redact`, `.tar.gz` pack/unpack with security validation, and fail-open `.lineage.jsonl` in `src/internal/chats/bundle.go`, `src/internal/chats/archive.go`, `src/internal/chats/redact.go`, `src/internal/chats/lineage.go`, and `src/internal/chats/bundle_test.go` <!-- R3 --> <!-- R4 --> <!-- rework: avoid creating <state>/gig/exports/ on read-only lookups; handle symlinked external bundle dirs consistently in ImportExternalBundle -->
 - [x] T004 Write failing tests and implement canonical export readers for all 7 non-gemini CLIs (`claude`, `codex`, `pi`, `copilot`, `opencode`, `kimi`, `agy`) plus `ExportChat` orchestration in `src/internal/chats/export_chat.go`, `src/internal/chats/export_parsers.go`, and `src/internal/chats/export_chat_test.go` <!-- R5 -->
 - [x] T005 [P] Write failing tests and implement Markdown renderer (`RenderMarkdown`) in `src/internal/chats/render_md.go` and `src/internal/chats/render_md_test.go` <!-- R6 -->
-- [x] T006 Write failing tests and implement `ImportChat`, same-CLI `native` writers, cross-CLI `canonical` writers (preserving full tool inputs/outputs) for `claude`, `codex`, `pi`, and `copilot`, and `prompt` fallback (materializing `transcript.md`) in `src/internal/chats/import_chat.go`, `src/internal/chats/import_writers.go`, and `src/internal/chats/import_chat_test.go` <!-- R7 --> <!-- R8 -->
+- [x] T006 Write failing tests and implement `ImportChat`, same-CLI `native` writers, cross-CLI `canonical` writers (preserving full tool inputs/outputs) for `claude`, `codex`, `pi`, and `copilot`, and `prompt` fallback (materializing `transcript.md`) in `src/internal/chats/import_chat.go`, `src/internal/chats/import_writers.go`, and `src/internal/chats/import_chat_test.go` <!-- R7 --> <!-- R8 --> <!-- rework: chain parentId on pi v3 message entries in piWriter.WriteCanonical; add cross-CLI round-trip tests into claude covering claudeWriter.WriteCanonical; fix writeCopilotBundle cleanup/error-check/YAML-encoding -->
 
 ### Phase 3: Integration & Edge Cases
 
-- [x] T007 Write failing binary CLI tests in `src/cmd/gig/chat_export_import_test.go` and wire `gig chat export` (`ls`, `show`, `rm`, `render`), `gig chat import`, human renderers in `src/internal/render/render.go`, and completions in `src/cmd/gig/complete.go`, `src/cmd/gig/chat.go`, `src/cmd/gig/chat_export.go`, and `src/cmd/gig/chat_import.go` <!-- R9 -->
+- [x] T007 Write failing binary CLI tests in `src/cmd/gig/chat_export_import_test.go` and wire `gig chat export` (`ls`, `show`, `rm`, `render`), `gig chat import`, human renderers in `src/internal/render/render.go`, and completions in `src/cmd/gig/complete.go`, `src/cmd/gig/chat.go`, `src/cmd/gig/chat_export.go`, and `src/cmd/gig/chat_import.go` <!-- R9 --> <!-- rework: remove duplicated writeRenderedFile from src/cmd/gig/chat_export.go by calling shared atomic write helper in internal/chats; fix duplicate warning print in chatExportCmd -->
 
 ### Phase 4: Polish
 
@@ -160,47 +160,51 @@ All commands SHALL follow gig's schema-1 JSON envelope (`--json`), exit-code con
 
 ### Functional Completeness
 
-- [ ] A-001 R1: `fab/project/constitution.md` is at version `1.9.0` with updated Principles X and XI and changelog comment
-- [ ] A-002 R2: `gig clis --json --full` exposes `can.export` (true for all 7 non-gemini CLIs, false for `gemini`) and `can.import` (true for `claude`, `codex`, `pi`, `copilot`; false for `opencode`, `kimi`, `agy`, `gemini`) and fails open on invalid user overrides
-- [ ] A-003 R3: `gig chat export <cli>:<id>` creates an exclusive `0700` snapshot under `<state>/gig/exports/<YYMMDD-xxxxxx>/` with `0600` `manifest.yaml`, `transcript.jsonl`, `native/` (unless `--no-native`), and optional `summary.md` (`--summary`)
-- [ ] A-004 R4: `--out <file.tar.gz>` saves both to `<state>/gig/exports/<id>/` and writes a valid `.tar.gz`; `--redact` scrubs secrets and marks `redacted: true`; `.lineage.jsonl` propagates `parent` on re-export of an imported chat
-- [ ] A-005 R5: Export readers normalize real-shaped fixture transcripts for all 7 CLIs (`claude`, `codex`, `pi`, `copilot`, `opencode`, `kimi`, `agy`) with full tool inputs/outputs preserved; exporting `gemini:<uuid>` exits 1
-- [ ] A-006 R6: `gig chat export render <id>` produces clean Markdown with optional summary, metadata header, turns, and full tool inputs/outputs
-- [ ] A-007 R7: `gig chat import` supports `native` (same-CLI lossless with `cwd`/ID remap) and `canonical` (cross-CLI with full tool inputs/outputs) for `claude`, `codex`, `pi`, and `copilot`, and every imported `<target>:<new-id>` is immediately locatable via `gig chat path`
-- [ ] A-008 R8: `gig chat import` falls back to `mode: "prompt"` for CLIs without `chat.import` (`kimi`, `opencode`, `agy`, `gemini`, custom) and when `--mode prompt` is passed, materializing `transcript.md` and writing nothing to the target CLI's store
-- [ ] A-009 R9: `gig chat export` (`ls`, `show`, `rm`, `render`) and `gig chat import` pass binary CLI tests for human output, `--json` schema-1 envelopes, completions, exit codes (0/1/2), `skill.md` sync, and `docs/demos/chat-export-import.demo`
+- [x] A-001 R1: `fab/project/constitution.md` is at version `1.9.0` with updated Principles X and XI and changelog comment
+- [x] A-002 R2: `gig clis --json --full` exposes `can.export` (true for all 7 non-gemini CLIs, false for `gemini`) and `can.import` (true for `claude`, `codex`, `pi`, `copilot`; false for `opencode`, `kimi`, `agy`, `gemini`) and fails open on invalid user overrides
+- [x] A-003 R3: `gig chat export <cli>:<id>` creates an exclusive `0700` snapshot under `<state>/gig/exports/<YYMMDD-xxxxxx>/` with `0600` `manifest.yaml`, `transcript.jsonl`, `native/` (unless `--no-native`), and optional `summary.md` (`--summary`)
+- [x] A-004 R4: `--out <file.tar.gz>` saves both to `<state>/gig/exports/<id>/` and writes a valid `.tar.gz`; `--redact` scrubs secrets and marks `redacted: true`; `.lineage.jsonl` propagates `parent` on re-export of an imported chat
+- [x] A-005 R5: Export readers normalize real-shaped fixture transcripts for all 7 CLIs (`claude`, `codex`, `pi`, `copilot`, `opencode`, `kimi`, `agy`) with full tool inputs/outputs preserved; exporting `gemini:<uuid>` exits 1
+- [x] A-006 R6: `gig chat export render <id>` produces clean Markdown with optional summary, metadata header, turns, and full tool inputs/outputs
+- [x] A-007 R7: `gig chat import` supports `native` (same-CLI lossless with `cwd`/ID remap) and `canonical` (cross-CLI with full tool inputs/outputs) for `claude`, `codex`, `pi`, and `copilot`, and every imported `<target>:<new-id>` is immediately locatable via `gig chat path`
+- [x] A-008 R8: `gig chat import` falls back to `mode: "prompt"` for CLIs without `chat.import` (`kimi`, `opencode`, `agy`, `gemini`, custom) and when `--mode prompt` is passed, materializing `transcript.md` and writing nothing to the target CLI's store
+- [x] A-009 R9: `gig chat export` (`ls`, `show`, `rm`, `render`) and `gig chat import` pass binary CLI tests for human output, `--json` schema-1 envelopes, completions, exit codes (0/1/2), `skill.md` sync, and `docs/demos/chat-export-import.demo`
 
 ### Behavioral Correctness
 
-- [ ] A-010 R1: Passive commands (`chat path`, `chat ls`, `chat stats`) continue never reading or printing conversation text, and error messages never leak transcript content
-- [ ] A-011 R7: `gig chat import` always mints a fresh UUID and never overwrites an existing session file or modifies any agent CLI config file
+- [x] A-010 R1: Passive commands (`chat path`, `chat ls`, `chat stats`) continue never reading or printing conversation text, and error messages never leak transcript content
+- [x] A-011 R7: `gig chat import` always mints a fresh UUID and never overwrites an existing session file or modifies any agent CLI config file
 
 ### Scenario Coverage
 
-- [ ] A-012 R4: End-to-end cross-machine transfer scenario (`export --out tar.gz` on HOME A → `import tar.gz --cli <target>` on HOME B → `chat path` → re-export verifies `parent` lineage) is exercised by automated tests
-- [ ] A-013 R7: Cross-CLI round-trip scenarios (e.g., `claude` → `codex`, `codex` → `pi`, `pi` → `copilot`, `copilot` → `claude`) are exercised and verified locatable by `gig chat path`
+- [x] A-012 R4: End-to-end cross-machine transfer scenario (`export --out tar.gz` on HOME A → `import tar.gz --cli <target>` on HOME B → `chat path` → re-export verifies `parent` lineage) is exercised by automated tests
+- [x] A-013 R7: Cross-CLI round-trip scenarios (e.g., `claude` → `codex`, `codex` → `pi`, `pi` → `copilot`, `copilot` → `claude`) are exercised and verified locatable by `gig chat path`
 
 ### Edge Cases & Error Handling
 
-- [ ] A-014 R4: Importing a `.tar.gz` with path traversal (`..`), absolute paths, symlinks, digest mismatch, or ID collision with a different digest fails cleanly with exit 1 and leaves `<state>/gig/exports/` uncorrupted
-- [ ] A-015 R9: Usage errors (missing `--cli`, invalid `--mode`, invalid `--format`, malformed `<cli>:<id>`, invalid export ID on `show`/`rm`/`render`, empty `--summary`) exit 2 without touching stores
+- [x] A-014 R4: Importing a `.tar.gz` with path traversal (`..`), absolute paths, symlinks, digest mismatch, or ID collision with a different digest fails cleanly with exit 1 and leaves `<state>/gig/exports/` uncorrupted
+- [x] A-015 R9: Usage errors (missing `--cli`, invalid `--mode`, invalid `--format`, malformed `<cli>:<id>`, invalid export ID on `show`/`rm`/`render`, empty `--summary`) exit 2 without touching stores
 
 ### Code Quality
 
-- [ ] A-016 Pattern consistency: New code in `src/internal/chats/`, `src/internal/clis/`, `src/internal/render/`, and `src/cmd/gig/` follows surrounding naming, package layering (thin cobra commands, logic in `internal/`), and schema-1 envelope conventions
-- [ ] A-017 No unnecessary duplication: Shared state-home hardening, atomic write helpers, and ID guards are reused rather than duplicated
-- [ ] A-018 No god functions: Functions stay focused and modular (avoiding >50-line monoliths without clear reason) and use named constants instead of magic strings/numbers
-- [ ] A-019 TDD discipline: Tests are written first per Constitution IX and `fab/project/code-quality.md`, and `just test` (including `net/http` link check and skill sync) passes with zero failures
+- [x] A-016 Pattern consistency: New code in `src/internal/chats/`, `src/internal/clis/`, `src/internal/render/`, and `src/cmd/gig/` follows surrounding naming, package layering (thin cobra commands, logic in `internal/`), and schema-1 envelope conventions
+- [x] A-017 No unnecessary duplication: Shared state-home hardening, atomic write helpers, and ID guards are reused rather than duplicated
+- [x] A-018 No god functions: Functions stay focused and modular (avoiding >50-line monoliths without clear reason) and use named constants instead of magic strings/numbers
+- [x] A-019 TDD discipline: Tests are written first per Constitution IX and `fab/project/code-quality.md`, and `just test` (including `net/http` link check and skill sync) passes with zero failures
 
 ### Security
 
-- [ ] A-020 R3: Export store directories are `0700`, files are `0600`, symlinks and foreign-owned state directories are refused, and `--redact` strips credential patterns before writing
+- [x] A-020 R3: Export store directories are `0700`, files are `0600`, symlinks and foreign-owned state directories are refused, and `--redact` strips credential patterns before writing
 
 ## Notes
 
 - Check items as you review: `- [x]`
 - All acceptance items must pass before `/fab-continue` (hydrate)
 - If an item is not applicable, mark checked and prefix with **N/A**: `- [x] A-NNN **N/A**: {reason}`
+
+## Deletion Candidates
+
+None — this change adds new functionality without making existing code redundant.
 
 ## Assumptions
 

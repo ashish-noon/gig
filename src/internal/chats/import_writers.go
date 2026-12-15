@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/sahil87/gig/internal/clis"
 )
 
@@ -378,7 +380,8 @@ func piSlug(cwd string) string {
 	if trimmed == "" {
 		return "--root--"
 	}
-	return "--" + strings.ReplaceAll(strings.ReplaceAll(trimmed, "/", "-"), string(os.PathSeparator), "-") + "--"
+	replacer := strings.NewReplacer("/", "-", string(os.PathSeparator), "-", ":", "-")
+	return "--" + replacer.Replace(trimmed) + "--"
 }
 
 func piSessionPath(newID, targetCwd string, now time.Time) string {
@@ -430,14 +433,17 @@ func (piWriter) WriteCanonical(b Bundle, newID, targetCwd string, now time.Time)
 	if err := writeJSONLine(&out, header); err != nil {
 		return "", err
 	}
+	var prevID any
 	for _, msg := range flattenCanonicalMessages(b, now) {
 		msgID, err := newUUIDv4()
 		if err != nil {
 			return "", err
 		}
+		entryID := msgID[:8]
 		rec := map[string]any{
 			"type":      "message",
-			"id":        msgID[:8],
+			"id":        entryID,
+			"parentId":  prevID,
 			"timestamp": msg.Ts,
 			"message": map[string]any{
 				"role":    msg.Role,
@@ -447,6 +453,7 @@ func (piWriter) WriteCanonical(b Bundle, newID, targetCwd string, now time.Time)
 		if err := writeJSONLine(&out, rec); err != nil {
 			return "", err
 		}
+		prevID = entryID
 	}
 	dst := piSessionPath(newID, targetCwd, now)
 	if err := writeExclusiveSession(dst, out.Bytes(), 0o755, 0o600); err != nil {
@@ -527,6 +534,13 @@ func (copilotWriter) WriteCanonical(b Bundle, newID, targetCwd string, now time.
 	return writeCopilotBundle(newID, targetCwd, now, out.Bytes())
 }
 
+type copilotWorkspace struct {
+	ID        string `yaml:"id"`
+	Cwd       string `yaml:"cwd"`
+	CreatedAt string `yaml:"created_at"`
+	UpdatedAt string `yaml:"updated_at"`
+}
+
 func writeCopilotBundle(newID, targetCwd string, now time.Time, eventsData []byte) (string, error) {
 	dir := copilotSessionDir(newID)
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
@@ -538,17 +552,43 @@ func writeCopilotBundle(newID, targetCwd string, now time.Time, eventsData []byt
 		}
 		return "", err
 	}
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.RemoveAll(dir)
+		}
+	}()
 	eventsPath := filepath.Join(dir, "events.jsonl")
 	if err := writeExclusiveSession(eventsPath, eventsData, 0o755, 0o600); err != nil {
 		return "", err
 	}
 	nowStr := now.UTC().Format(time.RFC3339)
-	ws := fmt.Sprintf("id: %s\ncwd: %s\ncreated_at: %s\nupdated_at: %s\n", newID, targetCwd, nowStr, nowStr)
-	wsPath := filepath.Join(dir, "workspace.yaml")
-	if f, err := os.OpenFile(wsPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY|syscall.O_NOFOLLOW, 0o600); err == nil {
-		_, _ = f.WriteString(ws)
-		_ = f.Close()
+	wsBytes, err := yaml.Marshal(copilotWorkspace{
+		ID:        newID,
+		Cwd:       targetCwd,
+		CreatedAt: nowStr,
+		UpdatedAt: nowStr,
+	})
+	if err != nil {
+		return "", err
 	}
+	wsPath := filepath.Join(dir, "workspace.yaml")
+	f, err := os.OpenFile(wsPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return "", err
+	}
+	if _, err := f.Write(wsBytes); err != nil {
+		f.Close()
+		return "", err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		return "", err
+	}
+	cleanup = false
 	return eventsPath, nil
 }
 

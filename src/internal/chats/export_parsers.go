@@ -186,7 +186,6 @@ type codexExportPayload struct {
 		Type string `json:"type"`
 		Text string `json:"text"`
 	} `json:"summary"`
-	Message string `json:"message"`
 }
 
 func parseCodexExport(_, _ string, data []byte) (parsedChat, error) {

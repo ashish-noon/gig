@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"github.com/spf13/cobra"
@@ -70,7 +69,12 @@ Exit codes: 0 success, 1 chat not found or CLI cannot export, 2 usage error.`,
 			if err != nil {
 				return err
 			}
-			return emit(cmd, asJSON, res, warnings, render.ChatExport(res))
+			// resolveChatReference already printed warnings to stderr.
+			if asJSON {
+				return writeEnvelope(cmd, res, nil, warnings)
+			}
+			_, err = fmt.Fprint(cmd.OutOrStdout(), render.ChatExport(res))
+			return err
 		},
 	}
 	cmd.Flags().StringVar(&summarySrc, "summary", "", "attach a summary Markdown file (or - for stdin)")
@@ -192,7 +196,7 @@ Exit codes: 0 success, 1 snapshot not found, 2 invalid export id, format or flag
 				if err != nil {
 					absOut = outPath
 				}
-				if err := writeRenderedFile(absOut, []byte(md)); err != nil {
+				if err := chats.WriteRenderedMarkdown(absOut, []byte(md)); err != nil {
 					return err
 				}
 				outPtr = &absOut
@@ -217,35 +221,4 @@ Exit codes: 0 success, 1 snapshot not found, 2 invalid export id, format or flag
 	cmd.Flags().StringVar(&outPath, "out", "", "write rendered output to this file")
 	cmd.Flags().BoolVar(&asJSON, "json", false, jsonFlagUsage)
 	return cmd
-}
-
-func writeRenderedFile(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".gig-render-*")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		os.Remove(tmpName)
-		return err
-	}
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		os.Remove(tmpName)
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(tmpName)
-		return err
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		os.Remove(tmpName)
-		return err
-	}
-	return nil
 }

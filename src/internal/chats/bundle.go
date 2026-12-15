@@ -21,6 +21,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/sahil87/gig/internal/config"
 	"github.com/sahil87/gig/internal/envelope"
 )
 
@@ -225,6 +226,31 @@ func GenerateExportID(now time.Time) (string, error) {
 // (0700, owned by current uid, no symlinks).
 func ExportsRoot() (string, error) {
 	return ensureStateSubdir(ExportsDirName)
+}
+
+// exportsDirPath computes <state>/gig/exports without touching the filesystem.
+func exportsDirPath() (string, error) {
+	state, err := config.StateDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(state, ExportsDirName), nil
+}
+
+// existingExportsRoot returns <state>/gig/exports if it already exists and is
+// an owned real directory, without creating any directories on disk.
+func existingExportsRoot() (string, bool, error) {
+	dir, err := exportsDirPath()
+	if err != nil {
+		return "", false, err
+	}
+	if err := verifyOwnedDir(dir); err != nil {
+		if os.IsNotExist(err) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	return dir, true, nil
 }
 
 // ValidateSummary verifies a summary payload is valid non-empty UTF-8 within
@@ -490,9 +516,12 @@ func LoadBundle(id string) (Bundle, error) {
 	if err := CheckExportID(id); err != nil {
 		return Bundle{}, err
 	}
-	root, err := ExportsRoot()
+	root, ok, err := existingExportsRoot()
 	if err != nil {
 		return Bundle{}, err
+	}
+	if !ok {
+		return Bundle{}, fmt.Errorf("export %s not found", id)
 	}
 	dir := filepath.Join(root, id)
 	return loadBundleAtDir(dir, id)
@@ -649,9 +678,12 @@ func ShowBundle(id string) (ExportShowResult, error) {
 
 // ListBundles lists snapshots under <state>/gig/exports/ newest-first.
 func ListBundles(limit int) ([]ExportListRow, error) {
-	root, err := ExportsRoot()
+	root, ok, err := existingExportsRoot()
 	if err != nil {
 		return nil, err
+	}
+	if !ok {
+		return []ExportListRow{}, nil
 	}
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -705,9 +737,12 @@ func RemoveBundle(id string) (ExportRemoveResult, error) {
 	if err := CheckExportID(id); err != nil {
 		return ExportRemoveResult{}, err
 	}
-	root, err := ExportsRoot()
+	root, ok, err := existingExportsRoot()
 	if err != nil {
 		return ExportRemoveResult{}, err
+	}
+	if !ok {
+		return ExportRemoveResult{}, fmt.Errorf("export %s not found", id)
 	}
 	dir := filepath.Join(root, id)
 	if err := verifyOwnedDir(dir); err != nil {
