@@ -19,20 +19,21 @@ func chatCmd() *cobra.Command {
 	var unused bool
 	cmd := &cobra.Command{
 		Use:   "chat",
-		Short: "Locate the conversations an agent CLI keeps",
-		Long: `Locate an agent CLI's conversations (chats). gig only locates chats and
-never prints their content (Principle X): chat path names a path, chat ls
-lists paths and directories, and chat stats reports the latest turn's token
-counts, never what the conversation says.
+		Short: "Locate, inspect, export and import the conversations an agent CLI keeps",
+		Long: `Locate, inspect, export and import an agent CLI's conversations (chats).
+Passive commands (path, ls, stats) never print conversation content; explicit
+portability commands (export, export render, import) normalize, render and
+transfer private snapshot bundles under gig's state home (Principle X).
 
 A chat reference is <cli>:<id>, for example
 claude:6f1c2a9e-0000-4000-8000-000000000001.
 
-Exit codes: 0 success, 1 a chat or CLI cannot be located, 2 usage error.`,
+Exit codes: 0 success, 1 a chat, snapshot or CLI cannot be located, 2 usage error.`,
 		Example: `  gig chat path claude:6f1c2a9e-0000-4000-8000-000000000001
   gig chat ls
-  gig chat ls --cwd . --json
-  gig chat stats claude:6f1c2a9e-0000-4000-8000-000000000001`,
+  gig chat stats claude:6f1c2a9e-0000-4000-8000-000000000001
+  gig chat export claude:6f1c2a9e-0000-4000-8000-000000000001
+  gig chat import 261215-k8m2p4 --cli codex`,
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, args []string) error { return cmd.Help() },
 	}
@@ -40,7 +41,7 @@ Exit codes: 0 success, 1 a chat or CLI cannot be located, 2 usage error.`,
 	// of an unknown flag.
 	cmd.Flags().BoolVar(&unused, "json", false, "")
 	_ = cmd.Flags().MarkHidden("json")
-	cmd.AddCommand(chatPathCmd(), chatLSCmd(), chatStatsCmd())
+	cmd.AddCommand(chatPathCmd(), chatLSCmd(), chatStatsCmd(), chatExportCmd(), chatImportCmd())
 	return cmd
 }
 

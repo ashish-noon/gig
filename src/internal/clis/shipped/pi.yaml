@@ -35,6 +35,8 @@ discover: { reader: pi }
 chat:
   id: '(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   locate: { reader: pi }
+  export: { reader: pi }
+  import: { reader: pi }
   resume: ["--session", "{id}"]
   fork: ["--fork", "{id}"]
 start_prompt: argument

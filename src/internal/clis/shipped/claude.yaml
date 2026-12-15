@@ -34,6 +34,8 @@ chat:
   id: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   locate: { reader: claude }
   live: { reader: claude }
+  export: { reader: claude }
+  import: { reader: claude }
   resume: ["--resume", "{id}"]
   fork: ["--resume", "{id}", "--fork-session"]
 start_prompt: argument

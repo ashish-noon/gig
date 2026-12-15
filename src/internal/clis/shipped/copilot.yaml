@@ -26,6 +26,8 @@ screen:
 chat:
   id: '(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   locate: { reader: copilot }
+  export: { reader: copilot }
+  import: { reader: copilot }
   resume: ["--resume={id}"]
 start_prompt: "flag:--interactive"
 verified: "1.0.121"

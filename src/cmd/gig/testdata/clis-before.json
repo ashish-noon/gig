@@ -15,6 +15,8 @@
         ],
         "resume": true,
         "fork": false,
+        "export": true,
+        "import": false,
         "native": false
       },
       "installed": false
@@ -34,6 +36,8 @@
         ],
         "resume": true,
         "fork": true,
+        "export": true,
+        "import": true,
         "native": true
       },
       "installed": false
@@ -52,6 +56,8 @@
         ],
         "resume": true,
         "fork": true,
+        "export": true,
+        "import": true,
         "native": false
       },
       "installed": false
@@ -73,6 +79,8 @@
         ],
         "resume": true,
         "fork": false,
+        "export": true,
+        "import": true,
         "native": false
       },
       "installed": false
@@ -85,6 +93,8 @@
         "run": true,
         "resume": false,
         "fork": false,
+        "export": false,
+        "import": false,
         "native": false
       },
       "installed": false
@@ -97,6 +107,8 @@
         "run": true,
         "resume": true,
         "fork": false,
+        "export": true,
+        "import": false,
         "native": false
       },
       "installed": false
@@ -109,6 +121,8 @@
         "run": true,
         "resume": true,
         "fork": false,
+        "export": true,
+        "import": false,
         "native": false
       },
       "installed": false
@@ -130,6 +144,8 @@
         ],
         "resume": true,
         "fork": true,
+        "export": true,
+        "import": true,
         "native": false
       },
       "installed": false

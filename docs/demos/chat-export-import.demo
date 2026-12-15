@@ -1,0 +1,12 @@
+# Portable chat export, render, and cross-CLI import on a throwaway HOME.
+mkdir -p "$HOME/.claude/projects/-home-demo-work" "$HOME/dest-repo"
+printf '%s\n' '{"type":"user","uuid":"u1","timestamp":"2026-12-15T10:00:00Z","cwd":"/home/demo/work","isSidechain":false,"sessionId":"6f1c2a9e-0000-4000-8000-000000000001","message":{"role":"user","content":"Check go.mod"}}' '{"type":"assistant","uuid":"a1","timestamp":"2026-12-15T10:00:02Z","cwd":"/home/demo/work","isSidechain":false,"sessionId":"6f1c2a9e-0000-4000-8000-000000000001","message":{"role":"assistant","model":"claude-opus-4-6","content":[{"type":"tool_use","id":"call_1","name":"Read","input":{"file_path":"go.mod"}}]}}' '{"type":"user","uuid":"u2","timestamp":"2026-12-15T10:00:03Z","cwd":"/home/demo/work","isSidechain":false,"sessionId":"6f1c2a9e-0000-4000-8000-000000000001","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"call_1","content":"module github.com/sahil87/gig"}]}}' > "$HOME/.claude/projects/-home-demo-work/6f1c2a9e-0000-4000-8000-000000000001.jsonl"
+gig chat export claude:6f1c2a9e-0000-4000-8000-000000000001 --out "$HOME/chat.tar.gz"
+gig chat export ls
+gig chat export show "$(ls "$HOME/.local/state/gig/exports" | head -n1)"
+gig chat export render "$(ls "$HOME/.local/state/gig/exports" | head -n1)"
+gig chat import "$HOME/chat.tar.gz" --cli codex --cwd "$HOME/dest-repo"
+gig chat import "$(ls "$HOME/.local/state/gig/exports" | head -n1)" --cli kimi --cwd "$HOME/dest-repo"
+gig chat export rm "$(ls "$HOME/.local/state/gig/exports" | head -n1)"
+gig chat import missing --cli bogus
+

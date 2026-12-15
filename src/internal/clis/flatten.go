@@ -50,14 +50,20 @@ func flatten(name string, entries map[string]*entry) (*Definition, error) {
 	if err := checkEvents(d.Events); err != nil {
 		return nil, err
 	}
-	resume, fork := chatCapabilities(d.Chat)
+	resume, fork, export, imp := chatCapabilities(d.Chat)
 	if can.Resume != nil && *can.Resume != resume {
 		return nil, errors.New("can.resume disagrees with chat (chat.resume decides it)")
 	}
 	if can.Fork != nil && *can.Fork != fork {
 		return nil, errors.New("can.fork disagrees with chat (chat.fork decides it)")
 	}
-	d.Can = Can{Effort: can.Effort, Resume: resume, Fork: fork, Native: deref(can.Native, false)}
+	if can.Export != nil && *can.Export != export {
+		return nil, errors.New("can.export disagrees with chat (chat.export decides it)")
+	}
+	if can.Import != nil && *can.Import != imp {
+		return nil, errors.New("can.import disagrees with chat (chat.import decides it)")
+	}
+	d.Can = Can{Effort: can.Effort, Resume: resume, Fork: fork, Export: export, Import: imp, Native: deref(can.Native, false)}
 	// Without a headless form there is nothing to run, whatever the file says.
 	d.Can.Run = len(d.Run) > 0 && deref(can.Run, true)
 	d.Process = processDefaults(d.Process)
@@ -88,7 +94,7 @@ func finalizeChat(d *Definition) error {
 	if d.Chat == nil {
 		return nil
 	}
-	other := d.Chat.Locate != nil || d.Chat.Live != nil || d.Chat.Resume != nil || d.Chat.Fork != nil
+	other := d.Chat.Locate != nil || d.Chat.Live != nil || d.Chat.Export != nil || d.Chat.Import != nil || d.Chat.Resume != nil || d.Chat.Fork != nil
 	if d.Chat.ID == "" {
 		if other {
 			return errors.New("chat.id is required when any other chat key is set")
@@ -104,12 +110,13 @@ func finalizeChat(d *Definition) error {
 	return checkChatShape(d.Chat)
 }
 
-// chatCapabilities reports whether resume and fork are set after flattening.
-func chatCapabilities(c *Chat) (resume, fork bool) {
+// chatCapabilities reports whether resume, fork, export and import are set
+// after flattening.
+func chatCapabilities(c *Chat) (resume, fork, export, imp bool) {
 	if c == nil {
-		return false, false
+		return false, false, false, false
 	}
-	return len(c.Resume) > 0, len(c.Fork) > 0
+	return len(c.Resume) > 0, len(c.Fork) > 0, c.Export != nil && c.Export.Reader != "", c.Import != nil && c.Import.Reader != ""
 }
 
 func deref(p *bool, def bool) bool {
@@ -200,6 +207,12 @@ func overlay(d *Definition, can *rawCan, r raw) {
 		if r.Chat.Live != nil {
 			d.Chat.Live = r.Chat.Live
 		}
+		if r.Chat.Export != nil {
+			d.Chat.Export = r.Chat.Export
+		}
+		if r.Chat.Import != nil {
+			d.Chat.Import = r.Chat.Import
+		}
 		if r.Chat.Resume != nil {
 			d.Chat.Resume = r.Chat.Resume
 		}
@@ -232,6 +245,12 @@ func overlay(d *Definition, can *rawCan, r raw) {
 	}
 	if r.Can.Fork != nil {
 		can.Fork = r.Can.Fork
+	}
+	if r.Can.Export != nil {
+		can.Export = r.Can.Export
+	}
+	if r.Can.Import != nil {
+		can.Import = r.Can.Import
 	}
 	if r.Can.Native != nil {
 		can.Native = r.Can.Native

@@ -1,0 +1,18 @@
+{"action":"enter","driver":"fab-proceed","event":"stage-transition","stage":"intake","ts":"2026-12-15T17:07:43Z"}
+{"args":"Add gig chat export and import for portable agent conversation snapshots, canonical transcript normalization, native session import for claude/codex/pi/copilot with prompt fallback, and export store management","cmd":"fab-proceed","event":"command","ts":"2026-12-15T17:07:43Z"}
+{"delta":"+0.0","event":"confidence","score":5,"trigger":"calc-score","ts":"2026-12-15T17:09:38Z"}
+{"action":"exit","duration_s":115,"event":"stage-transition","stage":"intake","state":"ready","ts":"2026-12-15T17:09:38Z"}
+{"cmd":"fab-fff","event":"command","ts":"2026-12-15T17:09:59Z"}
+{"action":"enter","driver":"fab-fff","event":"stage-transition","stage":"apply","ts":"2026-12-15T17:10:04Z"}
+{"action":"start","cli":"pi","effort":"high","event":"dispatch","kind":"fresh","model":"google-vertex/gemini-4-hydrogen","run":"18cd8f06","rung":"pane","stage":"apply","ts":"2026-12-15T17:12:03Z"}
+{"action":"done","event":"task","task":"T001","ts":"2026-12-15T17:14:59Z"}
+{"action":"done","event":"task","task":"T002","ts":"2026-12-15T17:17:24Z"}
+{"action":"done","event":"task","task":"T003","ts":"2026-12-15T17:20:38Z"}
+{"action":"done","event":"task","task":"T004","ts":"2026-12-15T17:23:10Z"}
+{"action":"done","event":"task","task":"T005","ts":"2026-12-15T17:23:40Z"}
+{"action":"done","event":"task","task":"T006","ts":"2026-12-15T17:25:48Z"}
+{"action":"done","event":"task","task":"T007","ts":"2026-12-15T17:28:49Z"}
+{"action":"done","event":"task","task":"T008","ts":"2026-12-15T17:30:59Z"}
+{"action":"end","cli":"pi","duration_s":1226,"effort":"high","event":"dispatch","kind":"fresh","model":"google-vertex/gemini-4-hydrogen","run":"18cd8f06","rung":"pane","stage":"apply","state":"done","ts":"2026-12-15T17:32:29Z"}
+{"action":"exit","driver":"fab-fff","duration_s":1359,"event":"stage-transition","stage":"apply","state":"done","ts":"2026-12-15T17:32:43Z"}
+{"action":"enter","driver":"fab-fff","event":"stage-transition","stage":"review","ts":"2026-12-15T17:32:43Z"}

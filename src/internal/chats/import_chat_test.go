@@ -1,0 +1,286 @@
+package chats
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestImportChat_SameCLINativeAndCrossCLICanonical(t *testing.T) {
+	home := t.TempDir()
+	state := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", state)
+
+	// Create a Claude fixture chat and export it.
+	origID := "6f1c2a9e-0000-4000-8000-000000000001"
+	claudePath := filepath.Join(home, ".claude", "projects", "-orig-repo", origID+".jsonl")
+	writeFixtureLines(t, claudePath,
+		obj{"type": "user", "uuid": "u1", "timestamp": "2026-12-15T10:00:00Z", "cwd": "/orig/repo", "isSidechain": false, "sessionId": origID, "message": obj{"role": "user", "content": "Inspect go.mod"}},
+		obj{"type": "assistant", "uuid": "a1", "timestamp": "2026-12-15T10:00:02Z", "cwd": "/orig/repo", "isSidechain": false, "sessionId": origID, "message": obj{
+			"role": "assistant", "model": "claude-opus-4-6",
+			"content": []obj{
+				{"type": "thinking", "thinking": "Need to read go.mod", "signature": "sig-123"},
+				{"type": "tool_use", "id": "toolu_1", "name": "Read", "input": obj{"file_path": "/orig/repo/go.mod"}},
+			},
+		}},
+		obj{"type": "user", "uuid": "u2", "timestamp": "2026-12-15T10:00:03Z", "cwd": "/orig/repo", "isSidechain": false, "sessionId": origID, "message": obj{
+			"role": "user",
+			"content": []obj{{"type": "tool_result", "tool_use_id": "toolu_1", "content": "module github.com/sahil87/gig"}},
+		}},
+	)
+	exp, err := ExportChat(ExportOptions{
+		Def:     loadShippedCLI(t, "claude"),
+		ID:      origID,
+		Summary: []byte("Read go.mod summary."),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	newCwd := filepath.Join(t.TempDir(), "dest-repo")
+	if err := os.MkdirAll(newCwd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Same-CLI auto -> native mode.
+	claudeDef := loadShippedCLI(t, "claude")
+	impClaude, err := ImportChat(ImportOptions{
+		Source:    exp.ID,
+		TargetDef: claudeDef,
+		Cwd:       newCwd,
+		Mode:      ImportModeAuto,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if impClaude.Mode != ImportModeNative || impClaude.ID == nil || *impClaude.ID == origID || impClaude.Chat == nil {
+		t.Fatalf("unexpected claude import: %+v", impClaude)
+	}
+	loc, err := Locate(claudeDef, *impClaude.ID)
+	if err != nil {
+		t.Fatalf("Locate imported claude chat failed: %v", err)
+	}
+	if loc.Path != impClaude.Path {
+		t.Errorf("located path %q != imported path %q", loc.Path, impClaude.Path)
+	}
+	_, gotCwd := (claudeReader{}).Describe(loc.Path)
+	if gotCwd == nil || *gotCwd != newCwd {
+		t.Errorf("remapped claude cwd = %v, want %q", gotCwd, newCwd)
+	}
+
+	// Cross-CLI auto -> canonical mode for codex, pi, copilot.
+	for _, target := range []string{"codex", "pi", "copilot"} {
+		t.Run("to_"+target, func(t *testing.T) {
+			tDef := loadShippedCLI(t, target)
+			res, err := ImportChat(ImportOptions{
+				Source:    exp.ID,
+				TargetDef: tDef,
+				Cwd:       newCwd,
+				Mode:      ImportModeAuto,
+			})
+			if err != nil {
+				t.Fatalf("ImportChat(%s): %v", target, err)
+			}
+			if res.Mode != ImportModeCanonical || res.ID == nil || res.Chat == nil {
+				t.Fatalf("%s import result = %+v", target, res)
+			}
+			loc, err := Locate(tDef, *res.ID)
+			if err != nil {
+				t.Fatalf("Locate %s:%s failed: %v", target, *res.ID, err)
+			}
+			raw, err := os.ReadFile(loc.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			text := string(raw)
+			if !strings.Contains(text, "Read go.mod summary.") || !strings.Contains(text, "/orig/repo/go.mod") || !strings.Contains(text, "module github.com/sahil87/gig") {
+				t.Errorf("%s canonical file lost summary or tool I/O:\n%s", target, text)
+			}
+			if strings.Contains(text, "sig-123") {
+				t.Errorf("%s canonical file leaked signature:\n%s", target, text)
+			}
+			// Re-exporting the imported session populates parent lineage!
+			reExp, err := ExportChat(ExportOptions{Def: tDef, ID: *res.ID})
+			if err != nil {
+				t.Fatalf("re-export %s:%s failed: %v", target, *res.ID, err)
+			}
+			if reExp.Parent == nil || *reExp.Parent != exp.ID {
+				t.Errorf("re-export parent = %v, want %q", reExp.Parent, exp.ID)
+			}
+		})
+	}
+}
+
+func TestImportChat_AllFourNativeModes(t *testing.T) {
+	home := t.TempDir()
+	state := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", state)
+
+	newCwd := filepath.Join(t.TempDir(), "moved-repo")
+	if err := os.MkdirAll(newCwd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("codex_native", func(t *testing.T) {
+		id := "01a06319-6a63-7791-84df-86736cd58e2e"
+		p := filepath.Join(home, ".codex", "sessions", "2026", "12", "15", "rollout-2026-12-15T10-00-00-"+id+".jsonl")
+		writeFixtureLines(t, p,
+			obj{"timestamp": "2026-12-15T10:00:00Z", "type": "session_meta", "payload": obj{"id": id, "cwd": "/old"}},
+			obj{"timestamp": "2026-12-15T10:00:01Z", "type": "turn_context", "payload": obj{"cwd": "/old", "model": "gpt-6.3-astra"}},
+			obj{"timestamp": "2026-12-15T10:00:02Z", "type": "response_item", "payload": obj{"type": "message", "role": "user", "content": []obj{{"type": "input_text", "text": "hello"}}}},
+		)
+		def := loadShippedCLI(t, "codex")
+		exp, err := ExportChat(ExportOptions{Def: def, ID: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		imp, err := ImportChat(ImportOptions{Source: exp.ID, TargetDef: def, Cwd: newCwd, Mode: ImportModeNative})
+		if err != nil {
+			t.Fatal(err)
+		}
+		loc, err := Locate(def, *imp.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gotID, gotCwd := (codexReader{}).Describe(loc.Path)
+		if gotID != *imp.ID || gotCwd == nil || *gotCwd != newCwd {
+			t.Errorf("codex Describe = (%q, %v), want (%q, %q)", gotID, gotCwd, *imp.ID, newCwd)
+		}
+	})
+
+	t.Run("pi_native", func(t *testing.T) {
+		id := "01a26976-af6d-7136-b12e-baf84c35a9cf"
+		p := filepath.Join(home, ".pi", "agent", "sessions", "--old--", "2026-12-15T10-00-00-000Z_"+id+".jsonl")
+		writeFixtureLines(t, p,
+			obj{"type": "session", "id": id, "timestamp": "2026-12-15T10:00:00Z", "cwd": "/old"},
+			obj{"type": "message", "timestamp": "2026-12-15T10:00:01Z", "message": obj{"role": "user", "content": []obj{{"type": "text", "text": "hi"}}}},
+		)
+		def := loadShippedCLI(t, "pi")
+		exp, err := ExportChat(ExportOptions{Def: def, ID: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		imp, err := ImportChat(ImportOptions{Source: exp.ID, TargetDef: def, Cwd: newCwd, Mode: ImportModeNative})
+		if err != nil {
+			t.Fatal(err)
+		}
+		loc, err := Locate(def, *imp.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gotID, gotCwd := (piReader{}).Describe(loc.Path)
+		if gotID != *imp.ID || gotCwd == nil || *gotCwd != newCwd {
+			t.Errorf("pi Describe = (%q, %v), want (%q, %q)", gotID, gotCwd, *imp.ID, newCwd)
+		}
+	})
+
+	t.Run("copilot_native", func(t *testing.T) {
+		id := "98c66a3f-9498-471e-90af-685027482971"
+		dir := filepath.Join(home, ".copilot", "session-state", id)
+		_ = os.MkdirAll(dir, 0o755)
+		_ = os.WriteFile(filepath.Join(dir, "workspace.yaml"), []byte("id: "+id+"\ncwd: /old\n"), 0o644)
+		writeFixtureLines(t, filepath.Join(dir, "events.jsonl"),
+			obj{"type": "session.start", "timestamp": "2026-12-15T10:00:00Z", "data": obj{"sessionId": id, "context": obj{"cwd": "/old"}}},
+			obj{"type": "user.message", "timestamp": "2026-12-15T10:00:01Z", "data": obj{"content": "hi"}},
+		)
+		def := loadShippedCLI(t, "copilot")
+		exp, err := ExportChat(ExportOptions{Def: def, ID: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		imp, err := ImportChat(ImportOptions{Source: exp.ID, TargetDef: def, Cwd: newCwd, Mode: ImportModeNative})
+		if err != nil {
+			t.Fatal(err)
+		}
+		loc, err := Locate(def, *imp.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gotID, gotCwd := (copilotReader{}).Describe(loc.Path)
+		if gotID != *imp.ID || gotCwd == nil || *gotCwd != newCwd {
+			t.Errorf("copilot Describe = (%q, %v), want (%q, %q)", gotID, gotCwd, *imp.ID, newCwd)
+		}
+	})
+}
+
+func TestImportChat_PromptFallbackAndCrossMachineTarball(t *testing.T) {
+	homeA := t.TempDir()
+	stateA := t.TempDir()
+	t.Setenv("HOME", homeA)
+	t.Setenv("XDG_STATE_HOME", stateA)
+
+	b, err := SaveBundle(SaveOptions{
+		Origin:  Origin{CLI: "claude", ID: "6f1c2a9e-0000-4000-8000-000000000001", Cwd: "/repo"},
+		Turns:   []Turn{{Role: RoleUser, Parts: []Part{{Type: PartTypeText, Text: "Hello"}}}},
+		Summary: []byte("Short handoff."),
+		Now:     time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tgz := filepath.Join(t.TempDir(), "transfer.tar.gz")
+	if err := PackArchive(b.Dir, b.Manifest.ID, tgz); err != nil {
+		t.Fatal(err)
+	}
+
+	// Switch to machine B.
+	homeB := t.TempDir()
+	stateB := t.TempDir()
+	t.Setenv("HOME", homeB)
+	t.Setenv("XDG_STATE_HOME", stateB)
+
+	for _, target := range []string{"kimi", "opencode", "agy", "gemini"} {
+		tDef := loadShippedCLI(t, target)
+		res, err := ImportChat(ImportOptions{
+			Source:    tgz,
+			TargetDef: tDef,
+			Cwd:       homeB,
+			Mode:      ImportModeAuto,
+		})
+		if err != nil {
+			t.Fatalf("%s prompt import failed: %v", target, err)
+		}
+		if res.Mode != ImportModePrompt || res.ID != nil || res.Chat != nil || res.Prompt == nil {
+			t.Fatalf("%s unexpected prompt result: %+v", target, res)
+		}
+		if filepath.Base(res.Path) != TranscriptMDFileName {
+			t.Errorf("%s path = %q, want transcript.md", target, res.Path)
+		}
+		mdBytes, err := os.ReadFile(res.Path)
+		if err != nil || !strings.Contains(string(mdBytes), "Short handoff.") || !strings.Contains(string(mdBytes), "Hello") {
+			t.Errorf("%s materialized transcript.md invalid: err=%v\n%s", target, err, mdBytes)
+		}
+		if !strings.Contains(*res.Prompt, res.Path) {
+			t.Errorf("%s prompt %q does not reference %q", target, *res.Prompt, res.Path)
+		}
+	}
+
+	// Explicit --mode prompt on claude touches nothing in ~/.claude.
+	claudeRes, err := ImportChat(ImportOptions{
+		Source:    b.Manifest.ID,
+		TargetDef: loadShippedCLI(t, "claude"),
+		Cwd:       homeB,
+		Mode:      ImportModePrompt,
+	})
+	if err != nil || claudeRes.Mode != ImportModePrompt {
+		t.Fatalf("claude --mode prompt: res=%+v err=%v", claudeRes, err)
+	}
+	if _, err := os.Stat(filepath.Join(homeB, ".claude")); !os.IsNotExist(err) {
+		t.Error("prompt mode should not create ~/.claude")
+	}
+
+	// Error paths: --mode native on cross-CLI or --mode canonical on kimi.
+	if _, err := ImportChat(ImportOptions{Source: b.Manifest.ID, TargetDef: loadShippedCLI(t, "codex"), Mode: ImportModeNative}); err == nil {
+		t.Error("expected error for --mode native across CLIs")
+	}
+	if _, err := ImportChat(ImportOptions{Source: b.Manifest.ID, TargetDef: loadShippedCLI(t, "kimi"), Mode: ImportModeCanonical}); err == nil {
+		t.Error("expected error for --mode canonical on kimi")
+	}
+	if _, err := ImportChat(ImportOptions{Source: b.Manifest.ID, TargetDef: loadShippedCLI(t, "claude"), Mode: "bogus"}); err == nil {
+		t.Error("expected error for bogus mode")
+	}
+}

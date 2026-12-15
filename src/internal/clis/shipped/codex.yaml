@@ -31,6 +31,8 @@ discover: { reader: codex }
 chat:
   id: '(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   locate: { reader: codex }
+  export: { reader: codex }
+  import: { reader: codex }
   resume: ["resume", "{id}"]
   fork: ["fork", "{id}"]
 start_prompt: argument

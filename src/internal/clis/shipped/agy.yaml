@@ -43,6 +43,7 @@ screen:
 chat:
   id: '(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   locate: { reader: agy }
+  export: { reader: agy }
   resume: ["--conversation", "{id}"]
 start_prompt: "flag:--prompt-interactive"
 # Discovery: `agy models` prints one `<id>\t<label>` line per model on stdout
