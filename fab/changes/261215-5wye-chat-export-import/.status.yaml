@@ -9,7 +9,7 @@ progress:
     apply: done
     review: done
     hydrate: done
-    ship: active
+    ship: done
     review-pr: pending
 plan:
     generated: true
@@ -33,14 +33,15 @@ stage_metrics:
     apply: {started_at: "2026-12-15T17:44:12Z", driver: fab-fff, iterations: 2, completed_at: "2026-12-15T17:48:43Z", first_started_at: "2026-12-15T17:10:04Z", active_s: 1630}
     review: {started_at: "2026-12-15T17:48:43Z", driver: fab-fff, iterations: 2, completed_at: "2026-12-15T17:54:47Z", first_started_at: "2026-12-15T17:32:43Z", active_s: 1053}
     hydrate: {started_at: "2026-12-15T17:54:47Z", driver: fab-fff, iterations: 1, completed_at: "2026-12-15T17:59:29Z", first_started_at: "2026-12-15T17:54:47Z", active_s: 282}
-    ship: {started_at: "2026-12-15T17:59:29Z", driver: fab-fff, iterations: 1, first_started_at: "2026-12-15T17:59:29Z"}
-prs: []
+    ship: {started_at: "2026-12-15T17:59:29Z", driver: fab-fff, iterations: 1, completed_at: "2026-12-15T18:01:28Z", first_started_at: "2026-12-15T17:59:29Z", active_s: 119}
+prs:
+    - https://github.com/sahil87/gig/pull/59
 change_type_source: explicit
 base_branch: main
 true_impact:
-    added: 6325
-    deleted: 52
-    net: 6273
+    added: 6447
+    deleted: 88
+    net: 6359
     excluding:
         added: 5728
         deleted: 43
@@ -49,9 +50,9 @@ true_impact:
         added: 1842
         deleted: 7
         net: 1835
-    computed_at: "2026-12-15T17:59:29Z"
-    computed_at_stage: hydrate
+    computed_at: "2026-12-15T18:01:28Z"
+    computed_at_stage: ship
 summary: Add portable agent chat export, Markdown rendering, and cross-CLI import
 # base_branch: written by /git-branch or /fab-new when the change's branch is created (no placeholder here).
 # true_impact: lazily created on first stage-finish that computes it (no placeholder here).
-last_updated: 2026-12-15T17:59:29Z
+last_updated: 2026-12-15T18:01:28Z
